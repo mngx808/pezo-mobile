@@ -24,4 +24,5 @@ dependencies {
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
     implementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.junit)
 }

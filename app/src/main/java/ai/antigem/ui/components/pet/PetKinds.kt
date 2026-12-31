@@ -11,7 +11,7 @@ import org.json.JSONObject
  * that needs the user, in the floating window / in AntiGem), or [TAP_JARVIS] (talk to Jarvis).
  */
 data class PetSettings(
-    val kind: PetKind = PetKind.GEMMY,
+    val kind: PetKind = PetKind.PEZO,
     val size: Float = 1f,
     val opacity: Float = 1f,
     val activity: Int = 2,
@@ -164,7 +164,7 @@ data class PetSettings(
                 val packId = o.optString("pack", "")
                 val kind0 = PetKind.of(o.optString("kind"))
                 PetSettings(
-                    kind = if (kind0 == PetKind.PACK && packId.isEmpty()) PetKind.GEMMY else kind0,
+                    kind = if (kind0 == PetKind.PACK && packId.isEmpty()) PetKind.PEZO else kind0,
                     size = o.optDouble("size", 1.0).toFloat().coerceIn(SIZES.start, SIZES.endInclusive),
                     opacity = o.optDouble("opacity", 1.0).toFloat().coerceIn(OPACITIES.start, OPACITIES.endInclusive),
                     activity = o.optInt("activity", 2).coerceIn(0, 3),
@@ -203,7 +203,7 @@ internal fun createArtFor(s: PetSettings, d: Float, live: Boolean = true): PetAr
     if (s.kind == PetKind.PACK) {
         val lp = ai.antigem.ui.components.pet.pack.PetPacks.load(s.packId)
         if (lp != null) return ai.antigem.ui.components.pet.pack.SpritePetArt(d, lp, s.packLook(), s.workAnim, live)
-        return createPetArt(PetKind.GEMMY, PetLook(), d)
+        return createPetArt(PetKind.PEZO, PetLook(), d)
     }
     return createPetArt(s.kind, s.look(), d)
 }

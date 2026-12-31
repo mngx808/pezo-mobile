@@ -380,7 +380,7 @@ fun PetPreview(
     }
     val packsVersion = if (packId != null && !localOnly) PetPacks.version.collectAsState().value else 0
     val art: PetArt = remember(kind, look.palette, look.option(kind), density, packId, packLook, workAnim, packsVersion) {
-        if (packId != null) createPackArt(packId, packLook, workAnim, density) ?: createPetArt(PetKind.GEMMY, PetLook(), density)
+        if (packId != null) createPackArt(packId, packLook, workAnim, density) ?: createPetArt(PetKind.PEZO, PetLook(), density)
         else createPetArt(kind, look, density)
     }
     val lines = remember(kind, look, packId, packLook.nickname, packsVersion) {
@@ -474,7 +474,7 @@ fun GemmyPreview(
     modifier: Modifier = Modifier,
     zoom: Float = 1f
 ) {
-    PetPreview(PetKind.GEMMY, modifier = modifier, zoom = zoom, showBubble = false)
+    PetPreview(PetKind.PEZO, modifier = modifier, zoom = zoom, showBubble = false)
 }
 
 @Composable

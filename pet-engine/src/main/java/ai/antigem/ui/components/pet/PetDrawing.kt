@@ -4,6 +4,7 @@ import ai.antigem.i18n.L
 
 /** Every pet. [id] is what Settings saves; [emoji] follows its name in "I'm …!", [treatEmoji] is on the menu's Treat chip. */
 enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, val specialEmoji: String) {
+    PEZO("pezo", "🤖", "⚡", "✨"),
     GEMMY("gemmy", "💜", "⭐", "✨"),
     KITSU("kitsu", "🦊", "🍣", "🔥"),
     FROST("frost", "🐻‍❄️", "🐟", "🪓"),
@@ -16,6 +17,7 @@ enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, va
     PACK("pack", "🐾", "🍪", "✨");
 
     val displayName: String get() = when (this) {
+        PEZO -> "Pezo"
         GEMMY -> L.pets.gemmy.name
         KITSU -> L.pets.kitsu.name
         FROST -> L.pets.frost.name
@@ -29,6 +31,7 @@ enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, va
 
     /** A few words under the name in the pet grid. */
     val tag: String get() = when (this) {
+        PEZO -> "Cyan bot buddy"
         GEMMY -> L.pets.gemmy.tag
         KITSU -> L.pets.kitsu.tag
         FROST -> L.pets.frost.tag
@@ -42,6 +45,7 @@ enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, va
 
     /** What it is and does (the pet's own settings page). */
     val about: String get() = when (this) {
+        PEZO -> "Pezo's rounded chat-bot companion with glowing cyan hexagon & pentagon eyes."
         GEMMY -> L.pets.gemmy.about
         KITSU -> L.pets.kitsu.about
         FROST -> L.pets.frost.about
@@ -55,6 +59,7 @@ enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, va
 
     /** The color sets (palette index = position); each pet's art has the same count. */
     val lookNames: List<String> get() = when (this) {
+        PEZO -> listOf("Classic", "Teal", "Glacier", "Graphite")
         GEMMY -> listOf(L.pets.looks.classic, L.pets.looks.mint, L.pets.looks.sunset, L.pets.looks.midnight)
         KITSU -> listOf(L.pets.looks.amber, L.pets.looks.snow, L.pets.looks.spirit, L.pets.looks.shadow)
         FROST -> listOf(L.pets.looks.polar, L.pets.looks.arctic, L.pets.looks.honey, L.pets.looks.cocoa)
@@ -87,6 +92,7 @@ enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, va
 
     /** The signature move's name on the long-press menu and in Settings. */
     fun specialLabel(look: PetLook): String = when (this) {
+        PEZO -> "Cyan Pulse"
         GEMMY -> L.pets.gemmy.special
         KITSU -> L.pets.kitsu.special
         FROST -> if (look.option(this) == 0) L.pets.frost.special else L.pets.frost.specialNoAxe
@@ -99,7 +105,7 @@ enum class PetKind(val id: String, val emoji: String, val treatEmoji: String, va
     }
 
     companion object {
-        fun of(id: String?): PetKind = entries.firstOrNull { it.id == id } ?: GEMMY
+        fun of(id: String?): PetKind = entries.firstOrNull { it.id == id } ?: PEZO
         /** The code-drawn pets (the gallery's first part). */
         val drawn: List<PetKind> get() = entries.filter { it != PACK }
     }
@@ -124,6 +130,7 @@ fun createPetArt(kind: PetKind, look: PetLook, d: Float): PetArt {
     val p = look.palette.coerceIn(0, 3)
     val o = look.option(kind)
     return when (kind) {
+        PetKind.PEZO -> PezoArt(d, p)
         PetKind.GEMMY -> GemmyArt(d, p)
         PetKind.KITSU -> KitsuArt(d, p, tails = intArrayOf(1, 3, 5, 7, 9)[o.coerceIn(0, 4)])
         PetKind.FROST -> FrostArt(d, p, axe = o == 0)
@@ -132,7 +139,7 @@ fun createPetArt(kind: PetKind, look: PetLook, d: Float): PetArt {
         PetKind.CINDER -> CinderArt(d, p)
         PetKind.MIST -> MistArt(d, p)
         PetKind.LOTL -> LotlArt(d, p)
-        PetKind.PACK -> GemmyArt(d, p) // a pack needs its id: see createArtFor
+        PetKind.PACK -> PezoArt(d, p) // a pack needs its id: see createArtFor
     }
 }
 
@@ -151,6 +158,7 @@ class PetLines(
     fun name(): String = c("name") ?: L.pets.common.imName(petName, emoji)
 
     fun hello(): String = c("hello") ?: when (kind) {
+        PetKind.PEZO -> listOf("Hey! I'm Pezo ⚡", "Ready when you are!", "Need a hand? 🤖").random()
         PetKind.GEMMY -> listOf("Hi! 👋", L.components.floatingMascot.heyThere, L.components.floatingMascot.helloFriend).random()
         PetKind.KITSU -> listOf("Hi! 👋", L.pets.kitsu.hello).random()
         PetKind.FROST -> listOf("Hi! 👋", L.pets.frost.hello).random()
@@ -164,6 +172,13 @@ class PetLines(
 
     fun tap(): String = c("tap") ?: (
         when (kind) {
+            PetKind.PEZO -> listOf(
+                "Systems sharp! ⚡",
+                "Hexagon & pentagon eyes locked in!",
+                "Memory warm, tools ready.",
+                "What are we building next?",
+                "Standing by on localhost!"
+            )
             PetKind.GEMMY -> listOf(
                 L.components.floatingMascot.heheThatTickles, L.components.floatingMascot.needAHand,
                 L.components.floatingMascot.letsBuildSomethingCool, L.components.floatingMascot.bugsWhere,
@@ -181,6 +196,7 @@ class PetLines(
         ).random()
 
     fun special(): String = c("special") ?: when (kind) {
+        PetKind.PEZO -> "Cyan pulse! ⚡"
         PetKind.GEMMY -> L.pets.gemmy.specialLine
         PetKind.KITSU -> L.pets.kitsu.specialLine
         PetKind.FROST -> if (axe) L.pets.frost.specialLine else L.pets.frost.specialLineNoAxe
@@ -202,6 +218,7 @@ class PetLines(
     fun eat(): String = c("eat") ?: listOf(
         L.pets.common.yum,
         when (kind) {
+            PetKind.PEZO -> "Yum! Fresh tokens ⚡"
             PetKind.GEMMY -> L.pets.gemmy.eat
             PetKind.KITSU -> L.pets.kitsu.eat
             PetKind.FROST -> L.pets.frost.eat
@@ -217,6 +234,7 @@ class PetLines(
     fun work(): String = c("work") ?: listOf(
         L.components.floatingMascot.onIt, "Thinking… 🤔", L.components.floatingMascot.agentIsCooking,
         when (kind) {
+            PetKind.PEZO -> "Reasoning carefully…"
             PetKind.GEMMY -> L.components.floatingMascot.onIt
             PetKind.KITSU -> L.pets.kitsu.work
             PetKind.FROST -> L.pets.frost.work
@@ -244,6 +262,6 @@ class PetLines(
     fun failed(line: String): String = c("error") ?: line
 
     companion object {
-        val EMPTY get() = PetLines(PetKind.GEMMY, "Gemmy")
+        val EMPTY get() = PetLines(PetKind.PEZO, "Pezo")
     }
 }
