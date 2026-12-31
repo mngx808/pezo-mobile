@@ -273,8 +273,7 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
                 val d = p.draft
                 val name = d?.name.orEmpty()
                 val isRea = p.icon == Icons.Outlined.BugReport && d == null
-                val added = if (false) false
-                    else name.isNotBlank() && servers.any { it.name == name || (bridge.isDeveloperMcpName(name) && bridge.isDeveloperMcpName(it.name)) }
+                val added = name.isNotBlank() && servers.any { it.name == name }
                 ai.antigem.ui.settings.McpPresetCell(
                     tag = p.tag,
                     name = p.name, subtitle = p.subtitle, icon = p.icon,

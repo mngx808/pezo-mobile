@@ -147,8 +147,7 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
     )
     // REA servers: stdio servers running the rea-mcp launcher (name → env)
     
-    val tiles = listOf(
-    ) + presets +
+    val tiles = presets +
         // REA runs in the terminal's proot-distro Ubuntu; its tile picks the tool groups
         ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.claude.settings.customServer, page = "MCP")
             .searchTarget(SettingsSection.CLAUDE_PAGE, L.settings.environment.pick, page = "MCP")
@@ -161,9 +160,7 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
                 keywords = "add mcp server browser terminal custom local remote headers", page = "MCP")) { p ->
             val req = p.request
             val isRea = p.icon == Icons.Outlined.BugReport && req == null
-            // The plugin developer may already be added under its old name
-            val added = if (false) false
-                else req != null && servers.any { it.name == req.name || (bridge.isDeveloperMcpName(req.name) && bridge.isDeveloperMcpName(it.name)) }
+            val added = req != null && servers.any { it.name == req.name }
             val busy = req != null && req.name in ops
             ai.antigem.ui.settings.McpPresetCell(
                 tag = p.tag,

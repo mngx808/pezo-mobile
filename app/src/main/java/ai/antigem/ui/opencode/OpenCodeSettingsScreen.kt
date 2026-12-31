@@ -217,12 +217,6 @@ fun OpenCodeSettingsScreen(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                         ) { Text(if (jobRunning) L.common.installing else L.opencode.settings.installOpencode) }
-                    } else {
-                        ai.antigem.ui.settings.CliUpdateCheck(
-                            ai.antigem.domain.model.AgentKind.OPENCODE, jobRunning,
-                            Modifier.searchableSetting(SettingsSection.OPENCODE_PAGE, L.common.checkForUpdates, page = "SERVER"),
-                            Modifier.searchableSetting(SettingsSection.OPENCODE_PAGE, L.common.update, page = "SERVER")
-                        )
                     }
                     if (jobRunning) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = OpenCodeAccent)

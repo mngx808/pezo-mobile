@@ -210,11 +210,6 @@ fun AgyCliCard(modifier: Modifier = Modifier) {
                 val updatedTo by BridgeInfo.agyUpdatedTo.collectAsState()
                 Spacer(Modifier.height(8.dp))
                 SettingsActions {
-                    ai.antigem.ui.settings.CliUpdateCheck(
-                        ai.antigem.domain.model.AgentKind.AGY, running,
-                        Modifier.searchableSetting(SettingsSection.AGY_CLI, L.common.checkForUpdates),
-                        Modifier.searchableSetting(SettingsSection.AGY_CLI, L.common.update)
-                    )
                     if (running) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }

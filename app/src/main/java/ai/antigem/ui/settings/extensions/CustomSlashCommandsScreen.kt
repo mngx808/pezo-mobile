@@ -107,14 +107,6 @@ private fun CustomSlashCommandDialog(initial: CustomSlashCommand?, onDismiss: ()
     var pluginId by rememberSaveable(initial?.name) { mutableStateOf(initial?.pluginId.orEmpty()) }
     var skill by rememberSaveable(initial?.name) { mutableStateOf(initial?.skill.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
-        val plugins = emptyList<Any>()
-    val plugin = plugins.firstOrNull { it.id == pluginId }
-    val skills = plugin?.skills.orEmpty()
-
-    ai.antigem.ui.settings.search.searchDependency(plugin == null || skills.isEmpty(),
-        "settings.customSlashCommands.plugin", L.settings.customSlashCommands.plugin) {
-        it == "settings.customSlashCommands.skill"
-    }
     val dismiss = toolDismiss(
         CustomSlashCommand(name, description, expansion, pluginId, skill) != (initial ?: CustomSlashCommand("")),
         close = onDismiss
@@ -130,7 +122,7 @@ private fun CustomSlashCommandDialog(initial: CustomSlashCommand?, onDismiss: ()
                     placeholder = { Text(L.settings.customSlashCommands.eGReviewArgumentsForBugs) }, minLines = 4, maxLines = 10)
                 Text(L.settings.customSlashCommands.useArgumentsInTheExpansionTo, style = MaterialTheme.typography.bodySmall)
                 val template = expansion.trim()
-                if (name.isNotBlank() && (template.isNotEmpty() || pluginId.isNotBlank())) {
+                if (name.isNotBlank() && template.isNotEmpty()) {
                     val args = L.settings.alpha.exampleFile
                     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -139,17 +131,7 @@ private fun CustomSlashCommandDialog(initial: CustomSlashCommand?, onDismiss: ()
                         Text("/$name $args", fontFamily = FontFamily.Monospace)
                         Text(ai.antigem.data.remote.PromptExpansion.commandPreview(template, args),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                        if (plugin != null) Text(listOf(plugin.name, skill).filter { it.isNotBlank() }.joinToString(" · "))
                     }
-                }
-                SettingsRule(0.dp)
-                SearchableSetting(SettingsSection.SLASH_COMMANDS, L.settings.customSlashCommands.plugin) {
-                    Choice(L.settings.customSlashCommands.plugin, plugin?.let { "${it.folderName} (${it.name})" } ?: pluginId.ifBlank { L.settings.customSlashCommands.none },
-                        listOf("" to L.settings.customSlashCommands.none) + plugins.map { it.id to "${it.folderName} (${it.name})" }) { pluginId = it; skill = "" }
-                }
-                if (plugin != null && skills.isNotEmpty()) SearchableSetting(SettingsSection.SLASH_COMMANDS, L.settings.customSlashCommands.skill) {
-                    Choice(L.settings.customSlashCommands.skill, skill.ifBlank { L.settings.customSlashCommands.noneWholePlugin },
-                    listOf("" to L.settings.customSlashCommands.noneWholePlugin) + skills.map { it.name to it.name }) { skill = it }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }

@@ -1224,7 +1224,6 @@ class MainActivity : ComponentActivity() {
                                 SideEffect {
                                     ai.antigem.ui.onboarding.StartupGate.set(appUpdateCheckDone && dueNotice == null && shownNotice == null && !otherDialogOpen)
                                 }
-                                ai.antigem.ui.settings.AgentUpdateHost(chatViewModel)
                                 when (shownNotice) {
                                     "termux_update" -> if (linuxDue && !linuxUpdate.running && !otherDialogOpen) {
                                         TermuxUpdatePrompt(

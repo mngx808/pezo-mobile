@@ -85,17 +85,14 @@ internal fun AntigravityMcp(
                 McpServerSpec(serverName = name, serverUrl = "$local$path", headers = deviceHeaders)
             // Already added (the plugin developer also under its old name): edit that one instead of adding a duplicate
             fun existing(spec: McpServerSpec) = mcpServers.firstOrNull {
-                it.name == spec.serverName || (bridge.isDeveloperMcpName(spec.serverName) && bridge.isDeveloperMcpName(it.name))
+                it.name == spec.serverName
             }
-            // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
             val presets = listOfNotNull(
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.miniAppDeveloper),
                     L.common.miniAppDeveloper, L.settings.dialog.buildTestSignMiniApps, androidx.compose.material.icons.Icons.Outlined.Apps,
                     localSpec(bridge.MINI_APP_DEVELOPER_MCP_NAME, "/mini_app_developer")),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.terminal),
                     L.common.terminal, L.settings.dialog.runCommandsInTheTerminal, Icons.Outlined.Terminal, localSpec("terminal_mcp", "/terminal")),
-                McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.settings.dialog.android),
-                    L.settings.dialog.android, L.settings.dialog.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid,
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.notesToDos),
                     L.common.notesToDos, L.settings.dialog.readEditYourNotes, Icons.Outlined.EditNote, localSpec(bridge.NOTES_MCP_NAME, "/notes")),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.jarvis),
@@ -109,13 +106,12 @@ internal fun AntigravityMcp(
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.stitch),
                     L.common.stitch, L.settings.dialog.googleStitchUiDesignApiKey, Icons.Outlined.Palette,
                     McpServerSpec(serverName = "stitch", serverUrl = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to ""))),
-                // REA runs in the terminal's proot-distro Ubuntu; the tile picks its tool groups
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.codex.mcp.customServer)
                     .searchTarget(SettingsSection.MCP, L.settings.environment.pick)
                     .searchTarget(SettingsSection.MCP, L.settings.environment.bearer)
                     .searchTarget(SettingsSection.MCP, L.settings.environment.headerName),
                     L.codex.mcp.customServer, L.codex.mcp.anyRemoteHttpOrLocalCommand, Icons.Outlined.Add, null)
-            ).filterNotNull()
+            )
             McpPresets(presets, mcpServers.size, serverList, L.settings.dialog.quickPresetsTemplates,
                 Modifier.searchableSetting(SettingsSection.MCP, L.settings.dialog.quickPresetsTemplates,
                     keywords = "browser terminal notes stitch built-in")) { p ->

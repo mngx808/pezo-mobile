@@ -166,6 +166,7 @@ object LocalServerManager {
 
     /** Unpacks the IDE bridge (and the helper scripts) after an app update. Also called by TermuxRelocation: the bridge holds the fast .deb relocator its hooks run. */
     private val bridgeUnpackLock = Any()
+    private var cachedBundledBridge: File? = null
 
     /** One bundled copy for direct commands, even before the normal Termux server can start. */
     internal fun bundledBridge(app: Context, window: Job) = synchronized(bridgeUnpackLock) {

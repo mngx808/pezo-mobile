@@ -89,7 +89,7 @@ internal fun rememberSettingsIndex(
     val servers = if (access.allows(SettingsSection.MCP)) names() else emptyList()
     val packs by ai.antigem.ui.components.pet.pack.PetPacks.packs.collectAsState()
         // Retain matches while typing, but retire actionable rows immediately if availability changes.
-    return key(language, version, access, path, servers, packs) {
+    return key(language, version, access, servers, packs) {
         produceState(IndexLoad(), languages, retry) {
             if (value.failed) value = IndexLoad()
             try {

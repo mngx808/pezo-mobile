@@ -6,7 +6,7 @@ import ai.antigem.data.agent.queue.QueueTurn
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.domain.model.ChatMessage
 import ai.antigem.domain.model.Conversation
-import ai.antigem.domain.model.ModelInfo
+import ai.antigem.domain.model.AiModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,7 +36,7 @@ class RetiredLocalBackend : AgentChatBackend {
 
     val state: StateFlow<RetiredLocalState> = MutableStateFlow(RetiredLocalState.UNAVAILABLE).asStateFlow()
     val engineBusy: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
-    val availableModels: StateFlow<List<ModelInfo>> = MutableStateFlow(emptyList<ModelInfo>()).asStateFlow()
+    val availableModels: StateFlow<List<AiModel>> = MutableStateFlow(emptyList<AiModel>()).asStateFlow()
     val isRefreshingModels: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
     val selectedModelId: StateFlow<String> = MutableStateFlow("").asStateFlow()
 
@@ -56,7 +56,7 @@ class RetiredLocalBackend : AgentChatBackend {
     fun selectModel(modelId: String) {}
     fun refreshModels() {}
     fun regenerate(messageId: String) {}
-    fun editMessage(messageId: String, content: String) {}
+    fun editMessage(messageId: String, onRestored: (String) -> Unit) {}
     fun renameConversation(id: String, title: String) {}
     fun setArchived(id: String, archived: Boolean) {}
     suspend fun loadMessages(conversationId: String): List<ChatMessage> = emptyList()

@@ -544,9 +544,8 @@ object JarvisMcp {
                     if (u.isEmpty()) return error("url is required")
                     if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://$u"
                     withContext(Dispatchers.Main) {
-                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
-                    vm.requestViewMode("BROWSER")
                     text("Opened $u.")
                 }
                 "jarvis_ide_search_code" -> ideSearchCode(args)

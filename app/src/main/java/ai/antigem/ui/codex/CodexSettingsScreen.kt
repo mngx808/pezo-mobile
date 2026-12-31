@@ -175,11 +175,6 @@ fun CodexSettingsScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) { Text(if (jobRunning) L.common.installing else L.codex.settings.installCodex) }
                 } else {
-                    ai.antigem.ui.settings.CliUpdateCheck(
-                        ai.antigem.domain.model.AgentKind.CODEX, jobRunning,
-                        Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.checkForUpdates, page = "ACCOUNT"),
-                        Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.update, page = "ACCOUNT")
-                    )
                     if (status?.termux_package == true && ai.antigem.data.preferences.AuthPreferences.pcOverride == null) {
                         androidx.compose.material3.TextButton(onClick = { backend.startCliJob("update") }, enabled = !jobRunning,
                             modifier = Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.settings.agentUpdates.repair, page = "ACCOUNT")) {

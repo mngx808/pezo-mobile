@@ -159,40 +159,6 @@ fun FilePickerSettingsCard(modifier: Modifier = Modifier) {
             }
         }
 
-        if (chroot != null) {
-            val home = AntiGemDocumentsProvider.chrootHome(chroot.user.ifBlank { "ubuntu" })
-            Section(Icons.Outlined.Terminal, L.common.ubuntuChroot) {
-                Hint(L.settings.systemPages.ubuntuFiles)
-                Spacer(Modifier.height(6.dp))
-                PathText(home)
-                Spacer(Modifier.height(4.dp))
-                SearchableSetting(SettingsSection.FILE_PICKER, L.files.filePickerSettings.showUbuntusHome, hint = L.files.filePickerSettings.asAntigemUbuntuInThePicker, keywords = "chroot folder") {
-                    SwitchLine(L.files.filePickerSettings.showUbuntusHome, L.files.filePickerSettings.asAntigemUbuntuInThePicker, chrootShown && enabled, enabled = enabled) {
-                        chrootShown = it
-                        AntiGemDocumentsProvider.setChrootShown(context, it)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                OutlinedButton(
-                    onClick = { open(AntiGemDocumentsProvider.ROOT_CHROOT, "${AntiGemDocumentsProvider.ROOT_CHROOT}:$home") },
-                    enabled = enabled && chrootShown,
-                    modifier = Modifier.padding(horizontal = 16.dp).searchableSetting(SettingsSection.FILE_PICKER, L.settings.systemPages.openUbuntu)
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(L.settings.systemPages.openUbuntu)
-                }
-            }
-        } else {
-            Column(Modifier.searchTarget(SettingsSection.FILE_PICKER, L.files.filePickerSettings.showUbuntusHome, keywords = "chroot folder")) {
-                SettingsCardRow {
-                    SettingsSwitch(L.files.filePickerSettings.showUbuntusHome, false, {}, enabled = false,
-                        hint = if (ai.antigem.BuildConfig.HAS_CHROOT) L.settings.systemPages.unavailableRoot else L.settings.dialog.pageUnavailable)
-                    TextButton(onClick = {}, enabled = false, modifier = Modifier.padding(horizontal = 16.dp)
-                        .searchTarget(SettingsSection.FILE_PICKER, L.settings.systemPages.openUbuntu)) { Text(L.settings.systemPages.openUbuntu) }
-                }
-            }
-        }
 
         Section(Icons.Outlined.Info, L.files.filePickerSettings.whereToFindIt) {
             Hint(

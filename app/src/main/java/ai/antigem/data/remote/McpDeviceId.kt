@@ -17,8 +17,6 @@ internal object McpDeviceId {
         if (endpoint.host != "127.0.0.1" && !endpoint.host.equals("localhost", ignoreCase = true)) return false
         return when (endpoint.port) {
             AndroidLocalBridgeServer.DEFAULT_PORT -> endpoint.rawPath in bridgePaths
-            AndroidLocalBridgeServer.EXTENSION_HOST_PORT -> endpoint.rawPath == "/mcp" &&
-                endpoint.rawQuery?.split('&')?.any { it.startsWith("extension=") && it.substringAfter('=').isNotEmpty() } == true
             else -> false
         }
     }

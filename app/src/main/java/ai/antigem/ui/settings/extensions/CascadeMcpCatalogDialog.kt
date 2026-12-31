@@ -122,11 +122,6 @@ internal fun CascadeMcpCatalog(vm: ChatViewModel) {
         }
     }
     if (!LocalSettingsPresented.current) return
-    if (choosePlugin) WebViewExtensionMcpPicker(onDismiss = { choosePlugin = false }) { plugin ->
-        draft = antigravityPluginMcpSpec(plugin.id, servers, deviceId)
-        choosePlugin = false
-        editing = true
-    }
     if (editing) AddEditMcpServerDialog(
         initialSpec = draft,
         onDismiss = { editing = false; draft = null },
