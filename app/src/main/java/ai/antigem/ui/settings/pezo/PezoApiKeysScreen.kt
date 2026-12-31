@@ -168,6 +168,8 @@ internal fun PezoApiKeysScreen() {
                             scope.launch {
                                 val map = PezoSecureKeyStore.exportEnvMap(context)
                                 PezoApiClient.syncKeysToCore(map)
+                                    .onSuccess { statusMessage = "${meta.displayName} saved in Android Keystore & synced." }
+                                    .onFailure { statusMessage = "${meta.displayName} saved locally (Core syncing)." }
                             }
                         }) {
                             Text(if (drafts[meta.envVar].isNullOrBlank() && saved[meta.envVar] == true) "Clear" else "Save")

@@ -101,6 +101,7 @@ class PezoChatBackend(
     private var activeSendJob: Job? = null
     private var approvalPollJob: Job? = null
     private var healthObserverJob: Job? = null
+    private var keyObserverJob: Job? = null
     private var started = false
 
     init {
@@ -146,11 +147,21 @@ class PezoChatBackend(
                 }
             }
         }
+        keyObserverJob?.cancel()
+        keyObserverJob = scope.launch {
+            PezoSecureKeyStore.revision.collect {
+                updateRuntimeState()
+                if (PezoForegroundService.isHealthy.value) {
+                    refreshModels()
+                }
+            }
+        }
     }
 
     fun stop() {
         started = false
         healthObserverJob?.cancel()
+        keyObserverJob?.cancel()
         approvalPollJob?.cancel()
         activeSendJob?.cancel()
         _isStreaming.value = false

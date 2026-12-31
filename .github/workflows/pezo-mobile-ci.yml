@@ -90,9 +90,6 @@ jobs:
         run: |
           ./gradlew :pet-engine:testDebugUnitTest :app:testDebugUnitTest --tests "ai.antigem.data.audio.speech.SpeechApiTest" -Pabi=arm64 --no-daemon
 
-      - name: Build Debug ARM64 APK
-        run: ./gradlew :app:assembleDebug -Pabi=arm64 --no-daemon --stacktrace
-
       - name: Check signing secrets
         id: signing
         env:
@@ -102,55 +99,140 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/release.jks
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Signed Release ARM64 APK
-        if: steps.signing.outputs.ready == 'true'
+      - name: Build Release ARM64 APK (R8 minified)
         env:
-          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > app/release.jks
           ./gradlew :app:assembleRelease -Pabi=arm64 --no-daemon --stacktrace
 
-      - name: Cleanup keystore
+      - name: Align and sign Release ARM64 APK (v1 + v2 + v3)
+        env:
+          SIGNING_READY: ${{ steps.signing.outputs.ready }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          echo "Using build-tools: ${BUILD_TOOLS}"
+          SRC_APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+          echo "Source APK: ${SRC_APK}"
+          "${BUILD_TOOLS}/zipalign" -p -f -v 4 "${SRC_APK}" /tmp/pezo-aligned.apk > /dev/null
+          if [ "${SIGNING_READY}" = "true" ]; then
+            echo "Signing with configured GitHub Secrets release keystore (v1 + v2 + v3)..."
+            "${BUILD_TOOLS}/apksigner" sign \
+              --ks app/release.jks \
+              --ks-pass "env:KEYSTORE_PASSWORD" \
+              --ks-key-alias "${KEY_ALIAS}" \
+              --key-pass "env:KEY_PASSWORD" \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out Pezo-Mobile-v2.0.1-arm64.apk \
+              /tmp/pezo-aligned.apk
+          else
+            echo "No release signing secrets configured; signing with ephemeral RSA-2048 keystore (v1 + v2 + v3)..."
+            EPHEMERAL_PASS="$(openssl rand -hex 24)"
+            keytool -genkeypair -noprompt \
+              -keystore /tmp/pezo-ephemeral.jks \
+              -storepass "${EPHEMERAL_PASS}" \
+              -keypass "${EPHEMERAL_PASS}" \
+              -alias pezo \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Pezo Mobile, O=Pezo, C=EG"
+            "${BUILD_TOOLS}/apksigner" sign \
+              --ks /tmp/pezo-ephemeral.jks \
+              --ks-pass "pass:${EPHEMERAL_PASS}" \
+              --ks-key-alias pezo \
+              --key-pass "pass:${EPHEMERAL_PASS}" \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out Pezo-Mobile-v2.0.1-arm64.apk \
+              /tmp/pezo-aligned.apk
+          fi
+          ls -lh Pezo-Mobile-v2.0.1-arm64.apk
+
+      - name: Verify APK integrity, alignment, signatures, and manifest
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          APK="Pezo-Mobile-v2.0.1-arm64.apk"
+
+          echo "=== 1. ZIP integrity ==="
+          unzip -tq "${APK}"
+
+          echo "=== 2. 4-byte / page alignment ==="
+          "${BUILD_TOOLS}/zipalign" -c -v 4 "${APK}" | tail -n 5
+
+          echo "=== 3. apksigner v1 + v2 + v3 ==="
+          SIG_OUT="$("${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "${APK}")"
+          echo "${SIG_OUT}"
+          echo "${SIG_OUT}" | grep -q "Verified using v1 scheme (JAR signing): true"
+          echo "${SIG_OUT}" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "${SIG_OUT}" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
+
+          echo "=== 4. jarsigner v1 verification ==="
+          jarsigner -verify "${APK}"
+
+          echo "=== 5. aapt2 badging verification ==="
+          BADGING="$("${BUILD_TOOLS}/aapt2" dump badging "${APK}")"
+          echo "${BADGING}" | head -n 30
+          echo "${BADGING}" | grep -q "package: name='ai.pezodev'"
+          echo "${BADGING}" | grep -q "application-label:'Pezo'"
+          echo "${BADGING}" | grep -q "launchable-activity: name='ai.antigem.MainActivity'"
+          echo "${BADGING}" | grep -q "sdkVersion:'24'"
+          echo "${BADGING}" | grep -q "targetSdkVersion:'28'"
+          echo "${BADGING}" | grep -q "arm64-v8a"
+
+          echo "=== 6. Native core presence ==="
+          unzip -l "${APK}" | grep -q "lib/arm64-v8a/libpezo_core.so"
+          sha256sum "${APK}"
+          echo "ALL 6 APK VERIFICATION GATES PASSED"
+
+      - name: Cleanup keystores
         if: always()
-        run: rm -f app/release.jks
+        run: rm -f app/release.jks /tmp/pezo-ephemeral.jks /tmp/pezo-aligned.apk
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: pezo-mobile-arm64-apk
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+          path: Pezo-Mobile-v2.0.1-arm64.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNING_READY: ${{ steps.signing.outputs.ready }}
         run: |
-          RELEASE_APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1 || true)
-          DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
-          if [ -n "$RELEASE_APK" ]; then
-            SRC_APK="$RELEASE_APK"
-            NOTES="Signed release ARM64 build of Pezo Mobile (${GITHUB_REF_NAME})."
+          set -euo pipefail
+          APK="Pezo-Mobile-v2.0.1-arm64.apk"
+          SHA="$(sha256sum "${APK}" | awk '{print $1}')"
+          SIZE="$(ls -lh "${APK}" | awk '{print $5}')"
+          if [ "${SIGNING_READY}" = "true" ]; then
+            SIGN_NOTE="Signed Release ARM64 APK (v1 + v2 + v3) using repository signing secrets."
           else
-            SRC_APK="$DEBUG_APK"
-            NOTES="Installable debug ARM64 build of Pezo Mobile (${GITHUB_REF_NAME}) — release signing secrets not configured."
+            SIGN_NOTE="R8-optimized Release ARM64 APK signed with an ephemeral RSA-2048 key (v1 + v2 + v3). Add signing secrets later for persistent key upgrades."
           fi
-          cp "$SRC_APK" Pezo-Mobile-v2-arm64.apk
-          ls -lh Pezo-Mobile-v2-arm64.apk
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" Pezo-Mobile-v2-arm64.apk --clobber
+          NOTES=$(printf "%s\n\n**Install directly — do NOT unzip/extract this file!**\nTap the downloaded \`.apk\` file on Android to install directly.\n\n- Package ID: \`ai.pezodev\`\n- Size: %s\n- SHA-256: \`%s\`\n- Verified with: \`unzip -tq\`, \`zipalign -c 4\`, \`apksigner\` (v1+v2+v3), \`jarsigner\`, and \`aapt2 dump badging\`.\n" "${SIGN_NOTE}" "${SIZE}" "${SHA}")
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${APK}" --clobber
+            gh release edit "${GITHUB_REF_NAME}" --title "Pezo Mobile ${GITHUB_REF_NAME}" --notes "${NOTES}" --latest
           else
-            gh release create "$GITHUB_REF_NAME" Pezo-Mobile-v2-arm64.apk \
+            gh release create "${GITHUB_REF_NAME}" "${APK}" \
               --title "Pezo Mobile ${GITHUB_REF_NAME}" \
-              --notes "$NOTES"
+              --notes "${NOTES}" \
+              --latest
           fi

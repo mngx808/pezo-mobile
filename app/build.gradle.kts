@@ -82,12 +82,20 @@ android {
     val hasReleaseSigning = releaseStoreFile.exists() && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
 
     signingConfigs {
+        named("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = releaseStoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -118,8 +126,8 @@ android {
     }
 
     base {
-        // antiGem, antiGem-chroot or antiGem-x86_64
-        archivesName.set("antiGem$apkSuffix")
+        // Pezo-Mobile, Pezo-Mobile-chroot or Pezo-Mobile-x86_64
+        archivesName.set("Pezo-Mobile$apkSuffix")
     }
 
     compileOptions {

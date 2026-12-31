@@ -3,6 +3,9 @@ package ai.antigem.data.pezo
 import ai.antigem.data.security.BoundSecrets
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Android Keystore (AES-256-GCM) encrypted storage for Pezo Core LLM provider keys.
@@ -13,6 +16,9 @@ object PezoSecureKeyStore {
     private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
     private const val KEY_CUSTOM_MODEL = "custom_model"
     private val secrets = BoundSecrets("pezo.api_keys")
+
+    private val _revision = MutableStateFlow(0)
+    val revision: StateFlow<Int> = _revision.asStateFlow()
 
     val PROVIDER_KEYS: List<String> = listOf(
         "GEMINI_API_KEY",
@@ -57,6 +63,7 @@ object PezoSecureKeyStore {
             editor.putString(slot(envVar), secrets.encrypt(clean, binding(envVar)))
         }
         editor.apply()
+        _revision.value += 1
     }
 
     @Synchronized
@@ -75,6 +82,7 @@ object PezoSecureKeyStore {
             .putString(KEY_CUSTOM_BASE_URL, baseUrl.trim())
             .putString(KEY_CUSTOM_MODEL, model.trim())
             .apply()
+        _revision.value += 1
     }
 
     fun getCustomBaseUrl(context: Context): String =

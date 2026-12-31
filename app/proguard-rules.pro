@@ -134,3 +134,10 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Pezo Core & Mascot
+-keep class ai.antigem.data.pezo.** { *; }
+-keep class ai.antigem.data.agent.pezo.** { *; }
+-keep enum ai.antigem.ui.components.pet.PetKind { *; }
+-keep enum ai.antigem.domain.model.AgentKind { *; }
+
