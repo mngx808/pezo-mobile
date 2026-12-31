@@ -1,13 +1,12 @@
 {
-  "version_code": 201,
-  "version_name": "2.0.1",
+  "version_code": 202,
+  "version_name": "2.0.2",
   "min_supported_version_code": 1,
   "changelog": [
-    "Standalone MIT Rust Pezo Core running locally on 127.0.0.1:7420 (zero Termux download required)",
-    "R8-optimized Release ARM64 APK aligned and signed with APK Signature Schemes v1 + v2 + v3",
-    "Removed deprecated sharedUserId and hardened PezoForegroundService startup for Android 14+",
-    "Added live API key revision sync to update PezoChatBackend state immediately after saving keys",
-    "Built-in Egyptian/English Edge Neural TTS, SQLite Neural Memory, Safety Gate Attention approvals, optional Termux with Thermal & RAM Guard, and custom Pezo mascot"
+    "Fixed Android package installation on 16 KB page-size & strict OEM devices by restoring modern uncompressed 16 KB-aligned native libs (extractNativeLibs=false)",
+    "Shipped 16 KB-aligned MIT Rust Pezo Core as assets/bin/pezo_core.xz extracted atomically on startup (matching agy_ide_bridge.xz)",
+    "Switched to native Android Gradle Plugin 9.5.1 release alignment & V1+V2 signing with backdated cert validity",
+    "Includes Egyptian/English Edge Neural TTS, SQLite Neural Memory, Safety Gate Attention approvals, optional Termux with Thermal & RAM Guard, and custom Pezo mascot"
   ],
   "is_critical": false
 }

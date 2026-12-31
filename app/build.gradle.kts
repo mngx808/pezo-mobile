@@ -85,7 +85,7 @@ android {
         named("debug") {
             enableV1Signing = true
             enableV2Signing = true
-            enableV3Signing = true
+            enableV3Signing = false
         }
         if (hasReleaseSigning) {
             create("release") {
@@ -95,7 +95,7 @@ android {
                 keyPassword = releaseKeyPassword
                 enableV1Signing = true
                 enableV2Signing = true
-                enableV3Signing = true
+                enableV3Signing = false
             }
         }
     }
@@ -170,7 +170,9 @@ android {
         excludes += "tables/Transcoder_*"
       }
       jniLibs {
-        useLegacyPackaging = true
+        // Keep AGP's default modern packaging (extractNativeLibs=false, 16 KB aligned uncompressed .so libs)
+        // matching upstream AntiGem for full Android 14/15/16 compatibility. Pezo Core ships as assets/bin/pezo_core.xz.
+        useLegacyPackaging = false
       }
     }
 

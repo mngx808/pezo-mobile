@@ -1,5 +1,6 @@
 package ai.antigem.data.pezo
 
+import ai.antigem.BuildConfig
 import ai.antigem.data.remote.AndroidLocalBridgeServer
 import ai.antigem.data.remote.LocalServerAuth
 import android.app.Notification
@@ -25,12 +26,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.tukaani.xz.XZInputStream
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Runs the MIT-licensed Rust Pezo Core binary (`libpezo_core.so`) bound strictly to 127.0.0.1:7420.
- * Requires zero Termux download so Pezo works immediately on first install.
+ * Runs the MIT-licensed Rust Pezo Core binary (`assets/bin/pezo_core.xz`, unpacked to `filesDir/pezo/bin/pezo_core`)
+ * bound strictly to 127.0.0.1:7420. Requires zero Termux download so Pezo works immediately on first install.
  */
 class PezoForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -87,9 +90,9 @@ class PezoForegroundService : Service() {
             while (isActive) {
                 try {
                     val dataDir = prepareDirectories()
-                    val binary = File(applicationInfo.nativeLibraryDir, "libpezo_core.so")
-                    if (!binary.exists()) {
-                        _lastError.value = "libpezo_core.so not bundled in this build"
+                    val binary = resolvePezoBinary(dataDir)
+                    if (binary == null || !binary.isFile) {
+                        _lastError.value = "Pezo Core binary unavailable on this ABI"
                         _isHealthy.value = false
                         updateNotification("Pezo Core binary missing")
                         return@launch
@@ -158,6 +161,46 @@ class PezoForegroundService : Service() {
                 backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
             }
         }
+    }
+
+    private fun resolvePezoBinary(dataDir: File): File? {
+        val binDir = File(dataDir, "bin").apply { mkdirs() }
+        val target = File(binDir, "pezo_core")
+        val stamp = File(binDir, "pezo_core.ver")
+        val expectedStamp = "${BuildConfig.VERSION_CODE}:${BuildConfig.VERSION_NAME}"
+
+        if (target.isFile && target.length() > 100_000 && stamp.isFile && runCatching { stamp.readText().trim() }.getOrNull() == expectedStamp) {
+            target.setExecutable(true, false)
+            target.setReadable(true, false)
+            return target
+        }
+
+        val extracted = runCatching {
+            val tmp = File(binDir, "pezo_core.tmp")
+            assets.open("bin/pezo_core.xz").use { raw ->
+                XZInputStream(BufferedInputStream(raw, 64 * 1024)).use { xz ->
+                    FileOutputStream(tmp).use { out -> xz.copyTo(out) }
+                }
+            }
+            tmp.setExecutable(true, false)
+            tmp.setReadable(true, false)
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+            target.setExecutable(true, false)
+            target.setReadable(true, false)
+            stamp.writeText(expectedStamp)
+            target
+        }.onFailure {
+            Log.w(TAG, "Unable to extract assets/bin/pezo_core.xz: ${it.message}")
+        }.getOrNull()
+
+        if (extracted != null && extracted.isFile) return extracted
+
+        val legacy = File(applicationInfo.nativeLibraryDir, "libpezo_core.so")
+        return legacy.takeIf { it.isFile }
     }
 
     private fun stopCore() {
