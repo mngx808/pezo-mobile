@@ -963,7 +963,7 @@ func run(args []string) int {
 			h.EnsureAgyAccountWatcher()
 		}
 	}
-	if !skipHub && link == nil && providerSocket != "" {
+	if !skipHub && providerSocket != "" {
 		if closer, err := hubMgr.ListenProvider(providerSocket, requireGemini); err == nil {
 			defer closer.Close()
 		} else {
@@ -974,9 +974,7 @@ func run(args []string) int {
 			shouldStartHub = false
 		}
 	}
-	if link != nil && link.Context().Err() != nil {
-		shouldStartHub = false
-	} else if !skipHub {
+	if !skipHub {
 		hubMgr.StartContinuousMonitor()
 	}
 
