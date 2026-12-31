@@ -202,14 +202,10 @@ fun OnboardingHost(
                             SetupStep.PRIVACY -> Unit
 
                             SetupStep.PERMISSIONS -> PermissionsStep {
-                                // Pezo Core runs standalone with zero forced Termux download; Termux stays optional in Settings.
+                                // Start foreground service and local server if already installed, then proceed to Step 2 (Linux Environment, optional Skip built-in).
                                 ai.antigem.data.service.AntiGemService.start(context, fromForeground = true)
-                                setLinux(FirstSetup.Linux.SKIPPED)
-                                if (agents.isEmpty()) {
-                                    agents = setOf(AgentKind.LOCAL)
-                                    FirstSetup.setAgents(agents)
-                                }
-                                go(SetupStep.LOOK)
+                                ai.antigem.data.local.LocalServerManager.autoStartOnAppLaunch(context)
+                                go(SetupStep.LINUX)
                             }
 
                             SetupStep.LINUX -> LinuxSetupStep(

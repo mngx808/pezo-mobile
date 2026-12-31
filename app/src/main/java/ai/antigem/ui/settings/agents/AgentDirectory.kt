@@ -123,7 +123,7 @@ internal fun AgentDirectory(
     val place = if (agent == AgentKind.LOCAL) L.common.thisPhone else agentLocation()
     val status = statuses.firstOrNull { it.agent == agent }
     val prerequisite = when {
-        localState == LocalState.NO_MODEL -> rows.find { it.id == LOCAL_MODELS.name }
+        localState == LocalState.NO_MODEL -> rows.find { it.id == LOCAL_RUNTIME.name }
         localState == LocalState.NO_RUNTIME -> rows.find { it.id == LOCAL_RUNTIME.name }
         agent == AgentKind.AGY && status?.isSignedOut == true -> rows.find { it.id == AGY_ACCOUNT.name }
         status != null && !status.isReady && !status.pending -> rows.firstOrNull()

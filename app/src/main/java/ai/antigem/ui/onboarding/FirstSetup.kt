@@ -74,7 +74,7 @@ object FirstSetup {
             ?.mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }
             ?.toSet()
             ?.takeIf { it.isNotEmpty() }
-            ?: setOf(AgentKind.LOCAL)
+            ?: setOf(AgentKind.LOCAL, AgentKind.AGY)
 
     fun setAgents(value: Set<AgentKind>) {
         prefs?.edit()?.putStringSet(KEY_AGENTS, value.map { it.name }.toSet())?.apply()

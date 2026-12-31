@@ -235,6 +235,53 @@ fun OpenCodeSettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(it, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
+            if (state != OpenCodeState.READY && state != OpenCodeState.NOT_INSTALLED) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                var showLinuxDialog by remember { mutableStateOf(false) }
+                val needsLinux = !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode &&
+                    !ai.antigem.data.local.LocalEnvironmentManager.isInstalled(ctx)
+                Spacer(Modifier.height(10.dp))
+                SettingsActions {
+                    if (needsLinux) {
+                        Button(
+                            onClick = { showLinuxDialog = true },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Install Linux Environment")
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                ai.antigem.data.local.LocalServerManager.restartServer(ctx)
+                                scope.launch {
+                                    kotlinx.coroutines.delay(1500)
+                                    reload()
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Start Local Server")
+                        }
+                    }
+                }
+                if (showLinuxDialog) {
+                    val installPrefs = remember(ctx) { ai.antigem.data.preferences.AuthPreferences(ctx) }
+                    ai.antigem.ui.settings.LocalToolsInstallDialog(
+                        authPreferences = installPrefs,
+                        fromSettings = true,
+                        onDismiss = {
+                            showLinuxDialog = false
+                            if (ai.antigem.data.local.LocalEnvironmentManager.isInstalled(ctx)) {
+                                ai.antigem.data.local.LocalServerManager.startServer(ctx, forceRestart = false)
+                                scope.launch {
+                                    kotlinx.coroutines.delay(1500)
+                                    reload()
+                                }
+                            }
+                        }
+                    )
+                }
+            }
             if (state == OpenCodeState.READY) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(

@@ -480,6 +480,11 @@ class MainActivity : ComponentActivity() {
                                 showPermissionsDialog = !ai.antigem.ui.components.PermissionUtils.hasNotificationPermission(context)
                                 isInstalledState = ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)
                                 hasSkippedInstaller = true
+                                if (isInstalledState && !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode &&
+                                    ai.antigem.data.local.LocalServerManager.hasServerScript(context)
+                                ) {
+                                    ai.antigem.data.local.LocalServerManager.startServer(context, forceRestart = false)
+                                }
                                 when (linux) {
                                     ai.antigem.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
                                     ai.antigem.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")

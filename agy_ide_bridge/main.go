@@ -205,7 +205,7 @@ func run(args []string) int {
 	var customDshBin string
 	var noDsh bool
 	var noAgyPatch bool
-	noTelemetry := true // Pezo privacy default: always block AGY Clearcut uploads
+	var noTelemetry bool
 	var providerSocket string
 	var requireGemini bool
 	var forceStart bool

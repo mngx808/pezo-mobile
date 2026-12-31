@@ -1,13 +1,13 @@
 {
-  "version_code": 203,
-  "version_name": "2.0.3",
+  "version_code": 204,
+  "version_name": "2.0.4",
   "min_supported_version_code": 1,
   "changelog": [
-    "Restored lightweight, privacy-hardened built-in Browser (WebView with Ask Pezo integration, no third-party cookies, no file URI access)",
-    "Fixed Pezo default chat sending (removed offline queue block) and added 1-tap Add API Key & Linux/OpenCode setup card on New Chat",
-    "Surfaced API Keys & Providers, MCP Hub & Store, and Linux/CLI Agents directly at the top of Settings",
-    "Added 1-tap Linux base (~35 MB) installer when starting OpenCode/CLI agents or opening Files before Termux is installed, plus direct Phone Files browsing",
-    "Simplified Jarvis Quick Settings (collapsible advanced options) and fixed Pezo mascot overlay z-order so it never covers controls"
+    "Restored full 5-step first-launch onboarding (Step 2: Linux Environment installer with built-in Skip, Step 3: Choose Your Agents)",
+    "Pre-selected Pezo + Antigravity and auto-started local bridge (127.0.0.1:1236) immediately after Linux installation",
+    "Restored OpenCode models.dev catalog fetching and standard --no-telemetry flag handling so Antigravity and OpenCode work reliably",
+    "Added 1-tap Install Linux Environment / Start Local Server buttons directly inside OpenCode settings and Linux & CLI Agents settings",
+    "Fixed AgentDirectory API key prerequisite routing and included full diagnostic report in PEZO_FIX_AND_DIAGNOSTIC_REPORT.md"
   ],
   "is_critical": false
 }

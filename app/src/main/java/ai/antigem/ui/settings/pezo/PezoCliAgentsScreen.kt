@@ -90,9 +90,10 @@ internal fun PezoCliAgentsScreen(vm: ChatViewModel) {
                     Icon(Icons.Outlined.Terminal, null, tint = MaterialTheme.colorScheme.primary)
                     Text("Optional Termux Linux Base", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
+                val bridgeStatus by LocalServerManager.status.collectAsState()
                 Text(
-                    if (termuxInstalled) "Installed (Termux base + glibc-min-arm64 ready for optional CLI agents)."
-                    else "Not installed. Pezo Core already works standalone — download Termux (~35 MB) only if you want CLI coding agents.",
+                    if (termuxInstalled) "Installed — Local Server: ${bridgeStatus.javaClass.simpleName} (127.0.0.1:1236)"
+                    else "Not installed. Install Linux Environment (~381 MB) to run Antigravity, OpenCode, Claude Code, Codex, Terminal, IDE, and Files.",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (termuxInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -101,19 +102,27 @@ internal fun PezoCliAgentsScreen(vm: ChatViewModel) {
                         Button(onClick = { showInstaller = true }) {
                             Icon(Icons.Outlined.Download, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Install Termux Base")
+                            Text("Install Linux Environment")
                         }
                     } else {
+                        Button(onClick = {
+                            LocalServerManager.restartServer(context)
+                            statusMessage = "Starting local server on 127.0.0.1:1236..."
+                        }) {
+                            Icon(Icons.Outlined.Refresh, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Start / Restart Server")
+                        }
                         OutlinedButton(onClick = {
                             LocalEnvironmentManager.launchReset(context.applicationContext) {
                                 termuxInstalled = false
                                 scope.launch { vm.authPreferences.setLocalToolsInstalled(false) }
                             }
-                            statusMessage = "Removing Termux base..."
+                            statusMessage = "Removing Linux environment..."
                         }) {
                             Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Remove Termux Base")
+                            Text("Remove")
                         }
                     }
                     TextButton(onClick = { termuxInstalled = LocalEnvironmentManager.isTermuxInstalled(context) }) {
@@ -253,6 +262,10 @@ internal fun PezoCliAgentsScreen(vm: ChatViewModel) {
             onDismiss = {
                 showInstaller = false
                 termuxInstalled = LocalEnvironmentManager.isTermuxInstalled(context)
+                if (termuxInstalled) {
+                    LocalServerManager.startServer(context, forceRestart = false)
+                    statusMessage = "Linux environment installed — starting local server on 127.0.0.1:1236..."
+                }
             },
         )
     }
