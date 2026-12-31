@@ -5,8 +5,6 @@ import ai.antigem.ui.settings.SettingsSection.APP_RESET
 import ai.antigem.ui.settings.SettingsSection.BACKUPS
 import ai.antigem.ui.settings.SettingsSection.FILE_PICKER
 import ai.antigem.ui.settings.SettingsSection.PROJECT_CHECKPOINTS
-import ai.antigem.ui.settings.components.SettingsRowGroup
-import ai.antigem.ui.settings.components.SettingsRowItem
 import ai.antigem.ui.settings.connections.ConnectionCard
 import ai.antigem.ui.settings.connections.ConnectionColumn
 import ai.antigem.ui.settings.home.DirectoryLinks
