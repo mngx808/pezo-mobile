@@ -63,7 +63,8 @@ jobs:
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Android NDK 27.1.12297006
-        run: "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006"
+        run: |
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006"
 
       - name: Cross-compile Pezo Core (aarch64-linux-android)
         working-directory: pezo-core-workspace
@@ -86,7 +87,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests
-        run: ./gradlew :pet-engine:testDebugUnitTest :app:testDebugUnitTest --tests "ai.antigem.data.audio.speech.SpeechApiTest" -Pabi=arm64 --no-daemon
+        run: |
+          ./gradlew :pet-engine:testDebugUnitTest :app:testDebugUnitTest --tests "ai.antigem.data.audio.speech.SpeechApiTest" -Pabi=arm64 --no-daemon
 
       - name: Build Debug ARM64 APK
         run: ./gradlew :app:assembleDebug -Pabi=arm64 --no-daemon --stacktrace
