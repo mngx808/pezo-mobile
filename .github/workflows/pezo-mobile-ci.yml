@@ -111,7 +111,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease -Pabi=arm64 --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease -Pabi=arm64 -Dorg.gradle.jvmargs="-Xmx6144m -XX:+UseG1GC -Dfile.encoding=UTF-8" --no-daemon --stacktrace
 
       - name: Align and sign Release ARM64 APK (v1 + v2 + v3)
         env:
@@ -176,7 +176,7 @@ jobs:
           "${BUILD_TOOLS}/zipalign" -c -v 4 "${APK}" | tail -n 5
 
           echo "=== 3. apksigner v1 + v2 + v3 ==="
-          SIG_OUT="$("${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "${APK}")"
+          SIG_OUT="$("${BUILD_TOOLS}/apksigner" verify --verbose --min-sdk-version 23 --print-certs "${APK}")"
           echo "${SIG_OUT}"
           echo "${SIG_OUT}" | grep -q "Verified using v1 scheme (JAR signing): true"
           echo "${SIG_OUT}" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
