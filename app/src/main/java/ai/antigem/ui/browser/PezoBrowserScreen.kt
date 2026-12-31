@@ -1,6 +1,8 @@
 package ai.antigem.ui.browser
 
-import ai.antigem.ui.navigation.LocalEmbeddedNavigation
+import ai.antigem.ui.components.EmbeddedTabs
+import ai.antigem.ui.components.LocalEmbeddedNavigation
+import ai.antigem.ui.navigation.AppViewMode
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
@@ -384,7 +386,14 @@ fun PezoBrowserScreen(
 
             // Embedded bottom navigation bar (if active) or system navigation bar inset
             if (embeddedNav != null) {
-                embeddedNav()
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                ) {
+                    EmbeddedTabs(active = AppViewMode.BROWSER)
+                }
             } else {
                 Spacer(Modifier.navigationBarsPadding())
             }

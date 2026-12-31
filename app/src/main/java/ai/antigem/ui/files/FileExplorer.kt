@@ -969,14 +969,17 @@ fun FileExplorer(
                         }
                     }
                     if (showLinuxSetup) {
+                        val installPrefs = remember(context) { ai.antigem.data.preferences.AuthPreferences(context) }
                         ai.antigem.ui.settings.LocalToolsInstallDialog(
-                            onInstalled = {
+                            authPreferences = installPrefs,
+                            onDismiss = {
                                 showLinuxSetup = false
-                                loadError = null
-                                ai.antigem.data.local.LocalServerManager.startServer(context)
-                                scope.launch { load("~", null) }
-                            },
-                            onDismiss = { showLinuxSetup = false }
+                                if (ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)) {
+                                    loadError = null
+                                    ai.antigem.data.local.LocalServerManager.startServer(context)
+                                    scope.launch { load("~", null) }
+                                }
+                            }
                         )
                     }
                 }
