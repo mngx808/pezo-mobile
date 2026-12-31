@@ -17,34 +17,7 @@ class SpeechApiTest {
         return Json.parseToJsonElement(buffer.readUtf8()).jsonObject
     }
 
-    @Test fun fishUsesReferenceIdAndModelHeader() {
-        val req = request(VoiceProfile(VoiceProvider.FISH, voice = "ref", language = "fr", bitrate = 64, model = "s2-pro"))
-        assertEquals("https://api.fish.audio/v1/tts", req.url.toString())
-        assertEquals("Bearer example", req.header("Authorization"))
-        assertEquals("s2-pro", req.header("model"))
-        val body = req.payload()
-        assertEquals(JsonPrimitive("ref"), body["reference_id"])
-        assertEquals(JsonPrimitive(64), body["mp3_bitrate"])
-        assertEquals(JsonPrimitive("fr"), body["language"])
-        assertFalse(request(VoiceProfile(VoiceProvider.FISH)).payload().containsKey("reference_id"))
-    }
-
-    @Test fun elevenEncodesTheIdAndOmitsUnsupportedLanguage() {
-        val p = VoiceProfile(VoiceProvider.ELEVEN, voice = "id/1", language = "hi", bitrate = 96)
-        val req = request(p)
-        assertEquals("https://api.elevenlabs.io/v1/text-to-speech/id%2F1?output_format=mp3_44100_96", req.url.toString())
-        assertEquals("example", req.header("xi-api-key"))
-        assertFalse(req.payload().containsKey("language_code"))
-        val flash = request(p.copy(model = "eleven_flash_v2_5"), speed = 2f).payload()
-        assertEquals(JsonPrimitive("hi"), flash["language_code"])
-        assertEquals(1.2f, flash.getValue("voice_settings").jsonObject.getValue("speed").jsonPrimitive.float, .001f)
-    }
-
     @Test fun existingEngineDefaultsArePreserved() {
-        val google = request(VoiceProfile(VoiceProvider.GOOGLE))
-        assertEquals("example", google.header("X-Goog-Api-Key"))
-        assertNull(google.url.query)
-        assertEquals(JsonPrimitive("en-US"), google.payload().getValue("voice").jsonObject["languageCode"])
         val openai = request(VoiceProfile(VoiceProvider.OPENAI))
         assertEquals("https://api.openai.com/v1/audio/speech", openai.url.toString())
         assertEquals(JsonPrimitive("tts-1"), openai.payload()["model"])
@@ -80,18 +53,5 @@ class SpeechApiTest {
         }
         rejected(p.copy(keyOrigin = "https://another.example"), SpeechProblem.KEY)
         rejected(p.copy(template = """{"voice":"[[voice]]"}"""), SpeechProblem.TEMPLATE)
-        rejected(VoiceProfile(VoiceProvider.ELEVEN), SpeechProblem.VOICE)
-    }
-
-    @Test fun catalogsKeepVoiceIdsLanguageAndPagination() {
-        val fish = SpeechApi.parseVoices(VoiceProvider.FISH,
-            """{"total":80,"items":[{"_id":"abc","title":"Alex"}]}""", null)
-        assertEquals(VoicePage(listOf(SpeechVoice("abc", "Alex")), "2"), fish)
-        val eleven = SpeechApi.parseVoices(VoiceProvider.ELEVEN,
-            """{"voices":[{"voice_id":"id","name":"Test"}],"next_page_token":"cursor","has_more":true}""", null)
-        assertEquals(VoicePage(listOf(SpeechVoice("id", "Test")), "cursor"), eleven)
-        val google = SpeechApi.parseVoices(VoiceProvider.GOOGLE,
-            """{"voices":[{"name":"en-US-A","languageCodes":["en-US"]}]}""", null)
-        assertEquals("en-US", google.voices.single().language)
     }
 }

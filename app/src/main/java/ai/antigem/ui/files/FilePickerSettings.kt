@@ -2,7 +2,6 @@ package ai.antigem.ui.files
 
 import ai.antigem.data.files.AntiGemDocumentsProvider
 import ai.antigem.data.local.LocalEnvironmentManager
-import ai.antigem.data.local.chroot.ChrootManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,13 +63,8 @@ fun FilePickerSettingsCard(modifier: Modifier = Modifier) {
     var enabled by remember { mutableStateOf(AntiGemDocumentsProvider.isEnabled(context)) }
     var chrootShown by remember { mutableStateOf(AntiGemDocumentsProvider.isChrootShown(context)) }
     var hiddenShown by remember { mutableStateOf(AntiGemDocumentsProvider.isHiddenShown(context)) }
-    remember { runCatching { ChrootManager.init(context) } }
-    val installs by ChrootManager.installs.collectAsState()
-    val activePath by ChrootManager.activePath.collectAsState()
-    // the normal build can't run the chroot (nor its bridge, which serves these files): not shown there
-    val chroot = remember(installs, activePath) {
-        if (ai.antigem.BuildConfig.HAS_CHROOT) installs.firstOrNull { it.path == activePath } else null
-    }
+                // the normal build can't run the chroot (nor its bridge, which serves these files): not shown there
+    val chroot: Any? = null
     val homeDir = remember { LocalEnvironmentManager.getHomeDir(context) }
     var homeReady by remember { mutableStateOf(homeDir.isDirectory) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

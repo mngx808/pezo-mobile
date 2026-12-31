@@ -518,7 +518,7 @@ fun FileExplorer(
                 } finally { busy = null }
                 uri.onSuccess {
                     if (e.kind == FileKind.AUDIO) ai.antigem.data.audio.AudioPlayback.open(context, it, e.name)
-                    else ai.antigem.ui.reader.PdfActivity.open(context, it, e.name)
+                    else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(it, "application/pdf").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                 }
                     .onFailure { snack(it.message ?: L.files.fileExplorer.couldNotOpenName(e.name)) }
             }

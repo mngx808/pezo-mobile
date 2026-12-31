@@ -2,9 +2,6 @@ package ai.antigem
 
 import android.app.Application
 import android.content.Context
-import ai.antigem.data.adb.AdbConnectManager
-import ai.antigem.data.updater.PluginUpdateCheckWorker
-import ai.antigem.data.updater.UpdateCheckWorker
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -12,9 +9,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work.Configuration.Provider {
     /**
      * WorkManager sets itself up from this on its first use (its startup provider entry is removed in the manifest).
-     * Android sometimes creates the app without running the startup providers first (seen when it started the
-     * process only for the Automation accessibility service), and then the update-check scheduling in [onCreate]
-     * crashed with "WorkManager is not initialized properly".
      */
     override val workManagerConfiguration: androidx.work.Configuration
         get() = androidx.work.Configuration.Builder().build()
@@ -87,9 +81,9 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         if (pdfWorker) return
-        // before anything can start WebView: the folder it keeps its data in, so an old AntiGem process that is stuck
+        // before anything can start WebView: the folder it keeps its data in, so an old process that is stuck
         // closing (still holding WebView's lock) can't make WebView fail to start
-        ai.antigem.ui.browser.WebViewDataDir.choose(this)
+        ai.antigem.data.web.WebViewDataDir.choose(this)
     }
 
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -152,19 +146,9 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.antigem.ui.components.pet.pack.PetPacks.init(this)
         ai.antigem.ui.components.pet.pack.PetStore.init(this)
         ai.antigem.ui.components.pet.pack.PackPower.start(this)
-        UpdateCheckWorker.schedule(this)
-        PluginUpdateCheckWorker.schedule(this)
         // mini app reminders and exact-time tasks: alarms again (Android may have dropped them), off the main thread
         ai.antigem.data.miniapps.MiniAppScheduler.rearmAsync(this)
         Thread { ai.antigem.ui.miniapps.MiniAppShortcuts.migrate(this) }.start()
-        // Reconnects adb when Wireless debugging turns back on (it gets a new port every time)
-        AdbConnectManager.init(this)
-        // ADB / Shizuku / root: which one Android Automation uses, and Shizuku's binder listeners
-        ai.antigem.data.adb.DeviceAccess.init(this)
-        // the rooted Ubuntu chroot runtime: its installs and which one is in use (no root call here)
-        ai.antigem.data.local.chroot.ChrootManager.init(this)
-        // the normal APK installed over the chroot one: back to AntiGem's environment (the chroot can't run here)
-        ai.antigem.data.local.chroot.ChrootManager.leaveIfNotInThisBuild(this)
         ai.antigem.data.ssh.SshSessionFactory.init(this)
         // Connect to PC: the paired PCs and the one in use (AuthPreferences reads the latter on its own too)
         ai.antigem.data.pc.PcConnect.init(this)

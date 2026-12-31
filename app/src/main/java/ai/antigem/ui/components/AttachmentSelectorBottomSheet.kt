@@ -4,7 +4,6 @@ import ai.antigem.data.audio.VoiceNotes
 import ai.antigem.i18n.L
 import ai.antigem.ui.chat.ChatPresets
 import ai.antigem.ui.chat.PresetRequest
-import ai.antigem.ui.homescreen.QuickCapture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -69,10 +68,6 @@ fun AttachmentSelectorBottomSheet(
                 }
                 AttachmentDivider()
                 AttachmentRow(L.capture.outbox, Icons.Outlined.CloudOff) { pick { showOutbox.value = true } }
-                AttachmentDivider()
-                AttachmentRow(L.capture.quickActions, Icons.Outlined.Bolt) {
-                    pick { context.startActivity(QuickCapture.intent(context)) }
-                }
             }
         }
     }

@@ -544,7 +544,7 @@ object JarvisMcp {
                     if (u.isEmpty()) return error("url is required")
                     if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://$u"
                     withContext(Dispatchers.Main) {
-                        ai.antigem.ui.browser.BrowserSessionManager.instance.openUrl(u, newTab = args.optBoolean("new_tab", true))
+                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                     vm.requestViewMode("BROWSER")
                     text("Opened $u.")

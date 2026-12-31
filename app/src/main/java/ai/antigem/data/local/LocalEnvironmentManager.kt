@@ -265,7 +265,7 @@ object LocalEnvironmentManager {
     /** The phone's runtime is installed: the Ubuntu chroot when it is the chosen one, else the Termux environment. */
     fun isInstalled(context: Context): Boolean {
         if (AuthPreferences(context).isChrootModeSync()) {
-            return ai.antigem.data.local.chroot.ChrootManager.activeInstall(context) != null
+            return false
         }
         return isTermuxInstalled(context)
     }
@@ -1556,11 +1556,10 @@ object LocalEnvironmentManager {
         if (wasChroot) {
             log("Stopping the Ubuntu chroot's bridge: the agents move to AntiGem's built-in environment…")
             runCatching { LocalServerManager.stopServerCompletely() }
-            runCatching { ai.antigem.data.local.chroot.ChrootManager.stopBridge(appContext) }
-            runCatching { LocalTerminalManager.closeAll() }
+                        runCatching { LocalTerminalManager.closeAll() }
         }
         val usage = getFormattedDiskSpace(appContext)
-        authPreferences.setEnvironmentType(ai.antigem.data.local.chroot.ChrootManager.ENV_TERMUX)
+        authPreferences.setEnvironmentType("TERMUX")
         authPreferences.applyLocalRuntimeUrls(chroot = false)
         authPreferences.setLocalToolsEnabled(true)
         authPreferences.setTerminalToolEnabled(true)
@@ -2456,8 +2455,7 @@ All files created here persist inside the application.
         } catch (_: Exception) {}
         // nothing of an Ubuntu chroot may run (or stay mounted) while Android deletes the app's data
         try {
-            ai.antigem.data.local.chroot.ChrootManager.stopAllBlocking(context)
-        } catch (_: Exception) {}
+                    } catch (_: Exception) {}
 
         try {
             LocalTerminalManager.closeAll()

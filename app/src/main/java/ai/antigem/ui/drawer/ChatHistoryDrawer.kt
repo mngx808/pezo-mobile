@@ -237,10 +237,9 @@ internal fun ChatHistoryDrawer(
     var conversationToDelete by remember { mutableStateOf<Conversation?>(null) }
     val context = LocalContext.current
     // the Ubuntu chroot in use: the Exit dialog asks whether it stops too (preset from its exit setting)
-    val chrootInUse = remember(showExitConfirmDialog) { ai.antigem.data.local.chroot.ChrootManager.isActiveNow() }
+    val chrootInUse = false
     var stopChrootOnExit by remember(showExitConfirmDialog) {
-        mutableStateOf(ai.antigem.data.local.chroot.ChrootManager.isActiveNow() &&
-            ai.antigem.data.local.chroot.ChrootManager.exitBehavior(context) != ai.antigem.data.local.chroot.ChrootExitBehavior.KEEP_RUNNING)
+        mutableStateOf(false)
     }
     // pinned chats (app level, by conversation id) sit at the top of the list
     remember { PinnedChats.init(context) }
@@ -505,14 +504,6 @@ internal fun ChatHistoryDrawer(
                 Button(
                     onClick = {
                         showExitConfirmDialog = false
-                        if (chrootInUse) {
-                            val saved = ai.antigem.data.local.chroot.ChrootManager.exitBehavior(context)
-                            ai.antigem.data.local.chroot.ChrootManager.exitOverride = when {
-                                !stopChrootOnExit -> ai.antigem.data.local.chroot.ChrootExitBehavior.KEEP_RUNNING
-                                saved != ai.antigem.data.local.chroot.ChrootExitBehavior.KEEP_RUNNING -> saved
-                                else -> ai.antigem.data.local.chroot.ChrootExitBehavior.STOP_ALL
-                            }
-                        }
                         try {
                             ai.antigem.data.service.AntiGemService.stop(context)
                         } catch (e: Exception) {
@@ -1208,8 +1199,7 @@ internal fun chatActionGroups(
         })
         // an icon on the home screen that opens this chat (Settings → Home screen has widgets too)
         if (!conv.readOnly && conv.parentConversationId == null) add(action(Icons.Outlined.AppShortcut, L.common.addToHomeScreen) {
-            ai.antigem.data.homescreen.HomeShortcuts.pinChat(context, conv.id, conv.agent, conv.title)
-        })
+                    })
     }
     val more = buildList {
         if (!conv.readOnly) add(action(Icons.AutoMirrored.Filled.CallSplit, L.drawer.chatHistoryDrawer.forkConversation) {

@@ -2,7 +2,6 @@ package ai.antigem.ui.settings.navigation
 
 import ai.antigem.BuildConfig
 import ai.antigem.domain.model.AgentKind
-import ai.antigem.ui.donate.Donate
 import ai.antigem.ui.settings.SettingsSection
 
 /** Immutable inputs so background indexing and foreground navigation apply the same page gates.
@@ -29,11 +28,21 @@ internal data class SettingsAvailability(
         SettingsSection.AGY_VOICE, SettingsSection.MCP, SettingsSection.AGY_MCP_CATALOG, SettingsSection.SKILLS_PLUGINS, SettingsSection.AGY_PLUGINS,
         SettingsSection.COMMANDS -> AgentKind.AGY in agents
         SettingsSection.DEVELOPER, SettingsSection.DIAGNOSTICS,
-        SettingsSection.DEV_LOGS, SettingsSection.DEV_RUNTIME -> developer
-        SettingsSection.ANALYTICS -> analyticsAvailable
-        SettingsSection.DONATE -> Donate.enabled
-        SettingsSection.ANDROID_DEV -> BuildConfig.TARGET_ABI != "x86_64"
-        SettingsSection.UBUNTU_CHROOT, SettingsSection.UBUNTU_SESSION, SettingsSection.UBUNTU_STORAGE, SettingsSection.UBUNTU_NETWORK, SettingsSection.UBUNTU_PACKAGES, SettingsSection.UBUNTU_BACKUP, SettingsSection.UBUNTU_MAINTENANCE -> BuildConfig.HAS_CHROOT && !pcActive
+        SettingsSection.DEV_LOGS -> developer
+        SettingsSection.ANALYTICS, SettingsSection.DONATE, SettingsSection.UPDATES,
+        SettingsSection.ADB_CONNECT, SettingsSection.ANDROID_AUTOMATION, SettingsSection.NETWORK_INTERCEPTOR,
+        SettingsSection.REA, SettingsSection.REA_GROUPS, SettingsSection.ANDROID_DEV,
+        SettingsSection.X11_DESKTOP, SettingsSection.DATA_PROTECTION, SettingsSection.DEV_RUNTIME,
+        SettingsSection.WEBVIEW_EXTENSIONS, SettingsSection.PLUGIN_REPOSITORIES, SettingsSection.PLUGIN_AUTHORS,
+        SettingsSection.EGM, SettingsSection.EGM_SETUP, SettingsSection.EGM_REVIEW,
+        SettingsSection.EGM_REPORTS, SettingsSection.EGM_INSTRUCTIONS,
+        SettingsSection.HOME_SCREEN, SettingsSection.HOME_WIDGETS, SettingsSection.HOME_LOOK,
+        SettingsSection.HOME_CHATS, SettingsSection.HOME_MENU, SettingsSection.HOME_SCRIPTS, SettingsSection.HOME_SECURITY,
+        SettingsSection.LOCAL, SettingsSection.LOCAL_RUNTIME, SettingsSection.LOCAL_MODELS, SettingsSection.LOCAL_DEFAULTS,
+        SettingsSection.UBUNTU_CHROOT, SettingsSection.UBUNTU_SESSION, SettingsSection.UBUNTU_STORAGE,
+        SettingsSection.UBUNTU_NETWORK, SettingsSection.UBUNTU_PACKAGES, SettingsSection.UBUNTU_BACKUP,
+        SettingsSection.UBUNTU_MAINTENANCE,
+        SettingsSection.UTILITIES, SettingsSection.TERMUX_ONLY -> false
         SettingsSection.SERVER_ADDRESSES, SettingsSection.SERVER_SSH, SettingsSection.SERVER_CONTROL, SettingsSection.SERVER_FORWARDS, SettingsSection.SERVER_SECURITY, SettingsSection.SERVER_PATHS -> !pcActive
         SettingsSection.BACKUPS -> !remote && !pcActive && localInstalled == true
         SettingsSection.APP_RESET -> !remote && !pcActive
@@ -41,7 +50,6 @@ internal data class SettingsAvailability(
         SettingsSection.JARVIS_WAKE, SettingsSection.JARVIS_LISTEN, SettingsSection.JARVIS_VOICE,
         SettingsSection.JARVIS_SEND, SettingsSection.JARVIS_FOLLOW_UP, SettingsSection.JARVIS_INTERRUPTIONS, SettingsSection.JARVIS_RECOGNITION,
         SettingsSection.JARVIS_SHORTCUTS, SettingsSection.JARVIS_ENGINE, SettingsSection.JARVIS_DELIVERY -> voiceAssistant
-        SettingsSection.UTILITIES, SettingsSection.TERMUX_ONLY -> false
         else -> true
     }
 }
@@ -58,7 +66,7 @@ internal fun jarvisSettingsPages(includeDefaults: Boolean = false): List<Setting
         remote, !remote && ai.antigem.data.local.LocalEnvironmentManager.isInstalled(controller.app),
         prefs.enabled.state.value, prefs.voiceAssistant.state.value,
         ai.antigem.data.pc.PcConnect.active() != null,
-        analyticsAvailable = ai.antigem.data.analytics.AndroidAnalytics.available(controller.app)
+        analyticsAvailable = false
     )
     val parameterized = setOf(
         SettingsSection.CLAUDE_PAGE, SettingsSection.OPENCODE_PAGE, SettingsSection.CODEX_PAGE,

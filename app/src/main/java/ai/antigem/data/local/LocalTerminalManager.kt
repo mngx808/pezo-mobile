@@ -170,8 +170,7 @@ class LocalPtySession(
             LocalEnvironmentManager.ensureGlibcEnvironment(context)
             LocalEnvironmentManager.ensureClaudeWrapper(context)
             LocalEnvironmentManager.ensureOpenCodeWrapper(context)
-            ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(context)
-            LocalEnvironmentManager.ensureTermuxApiDispatcher(context)
+                        LocalEnvironmentManager.ensureTermuxApiDispatcher(context)
             TermuxRelocation.ensurePackageHooks(context)
         }
     }
@@ -181,7 +180,7 @@ class LocalPtySession(
             TAG,
             "[$id] Initializing session: name=$name, isSsh=$isSsh, winIdx=$tmuxWindowIndex, paneId=$initialPaneId, dir=$workingDirectory"
         )
-        val isChroot = !forceTermux && !isSsh && (rawShellArgs != null || ai.antigem.data.local.chroot.ChrootManager.isActive(context))
+        val isChroot = false
         if (isSsh || preparedForChroot != isChroot) prepareRuntime(context, termux = !isSsh && !isChroot)
         if (isSsh) {
             val safeCwd = context.filesDir.absolutePath
@@ -215,10 +214,7 @@ class LocalPtySession(
                 // a folder inside the chroot (from the bridge: /home/<user>/…); the Termux home is the default, not a chroot path
                 val chrootCwd = workingDirectory.takeIf { it.startsWith("/") && !it.startsWith(termuxHome) && !it.startsWith(context.filesDir.absolutePath) }
                 val cwd = context.filesDir.absolutePath
-                val shellArgs = rawShellArgs ?: ai.antigem.data.local.chroot.ChrootManager.terminalArgs(
-                    context, chrootCwd, initialCommand, execShellAfterCommand, useGlobals = useGlobals,
-                    preferredShell = if (forceShell == "bash") TerminalShell.BASH else preferredShell
-                )
+                val shellArgs = rawShellArgs ?: arrayOf("-c", initialCommand ?: "")
                 val envList = arrayOf(
                     // the app's PATH: where this phone's su is (/system/bin, /system/xbin, the root manager's folder)
                     "PATH=${System.getenv("PATH") ?: "/system/bin:/system/xbin"}",
@@ -1406,8 +1402,7 @@ object LocalTerminalManager {
     private suspend fun destination(context: Context): Destination {
         val prefs = AuthPreferences(context)
         if (!usesSsh(prefs)) {
-            val chroot = ai.antigem.data.local.chroot.ChrootManager
-            return Destination(false, "", 0, "", "", if (chroot.isActiveNow()) chroot.activePath.value else null,
+            return Destination(false, "", 0, "", "", null,
                 shell = prefs.terminalShellSync(remote = false))
         }
         return Destination(true, prefs.termuxSshHost.first(), prefs.termuxSshPort.first(),

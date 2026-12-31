@@ -15,10 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 @Serializable
 internal enum class VoiceProvider(val id: String, val models: List<String> = emptyList()) {
     DEVICE("android"),
-    GOOGLE("google_cloud"),
     OPENAI("openai", listOf("tts-1", "tts-1-hd", "gpt-4o-mini-tts")),
-    FISH("fish", listOf("s3-pro", "s3-pro-free", "s2.1-pro", "s2-pro", "drama-3")),
-    ELEVEN("elevenlabs", listOf("eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5", "eleven_v3")),
     CUSTOM("custom");
 
     companion object {
@@ -48,19 +45,12 @@ internal data class VoiceProfile(
 ) {
     val online get() = provider != VoiceProvider.DEVICE
     val modelId get() = model.trim().ifEmpty { provider.models.firstOrNull().orEmpty() }
-    val hasLanguage get() = when (provider) {
-        VoiceProvider.OPENAI -> false
-        VoiceProvider.ELEVEN -> modelId != "eleven_multilingual_v2"
-        else -> true
-    }
-    val hasPitch get() = provider == VoiceProvider.DEVICE || provider == VoiceProvider.GOOGLE
-    val hasBitrate get() = provider in listOf(VoiceProvider.FISH, VoiceProvider.ELEVEN, VoiceProvider.CUSTOM)
+    val hasLanguage get() = provider != VoiceProvider.OPENAI
+    val hasPitch get() = provider == VoiceProvider.DEVICE
+    val hasBitrate get() = provider == VoiceProvider.CUSTOM
     val endpoint get() = when (provider) {
         VoiceProvider.DEVICE -> ""
         VoiceProvider.OPENAI -> url.trim().trimEnd('/').ifBlank { "https://api.openai.com/v1" } + "/audio/speech"
-        VoiceProvider.GOOGLE -> "https://texttospeech.googleapis.com/v1/text:synthesize"
-        VoiceProvider.FISH -> "https://api.fish.audio/v1/tts"
-        VoiceProvider.ELEVEN -> "https://api.elevenlabs.io/v1/text-to-speech"
         VoiceProvider.CUSTOM -> url.trim()
     }
 
@@ -99,7 +89,7 @@ internal class VoiceProfiles(private val prefs: SharedPreferences, private val o
                 url = prefs.getString("tts_base_url", null).orEmpty(),
                 model = prefs.getString("tts_model", null).orEmpty())
             val edit = prefs.edit().putBoolean("speech_migrated", true)
-            val profile = if (provider in listOf(VoiceProvider.OPENAI, VoiceProvider.GOOGLE) &&
+            val profile = if (provider == VoiceProvider.OPENAI &&
                 !prefs.getString("tts_api_key", null).isNullOrBlank() && legacy.origin != null) {
                 edit.putString("legacy_voice_owner", provider.id)
                 legacy.copy(keyOrigin = legacy.origin.orEmpty())

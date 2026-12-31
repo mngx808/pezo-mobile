@@ -8,18 +8,19 @@ import ai.antigem.ui.settings.connections.ConnectionCard
 import ai.antigem.ui.settings.connections.ConnectionColumn
 import ai.antigem.ui.settings.home.DirectoryLinks
 import ai.antigem.ui.settings.search.SearchableSetting
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ai.antigem.data.local.LocalEnvironmentManager as Env
 import ai.antigem.data.local.TermuxApiInstall
-import ai.antigem.ui.settings.chroot.ChrootRadioRow
 import ai.antigem.ui.settings.search.searchDependency
 import android.content.Intent
 import android.net.Uri
@@ -122,12 +123,12 @@ internal fun TermuxApiPage(terminal: TerminalSettingsState, open: (SettingsSecti
             Column(Modifier.selectableGroup()) {
                 SearchableSetting(SettingsSection.TERMUX_API, L.common.builtIn,
                     hint = L.settings.dialog.antigemHandlesClipboardToastTorch, keywords = "handler commands clipboard torch") {
-                    ChrootRadioRow(L.common.builtIn, L.settings.dialog.antigemHandlesClipboardToastTorch,
+                    TermuxRadioRow(L.common.builtIn, L.settings.dialog.antigemHandlesClipboardToastTorch,
                         !external, !changing) { choose(Env.TERMUX_API_PROVIDER_BUILTIN) }
                 }
                 SettingsRule(0.dp)
                 SearchableSetting(SettingsSection.TERMUX_API, L.settings.dialog.antigemsTermuxApiApp, keywords = "companion handler external") {
-                    ChrootRadioRow(L.settings.dialog.antigemsTermuxApiApp, L.settings.shell.apiCommands(api),
+                    TermuxRadioRow(L.settings.dialog.antigemsTermuxApiApp, L.settings.shell.apiCommands(api),
                         external, fresh && !changing && (available?.app == true || external)) { choose(Env.TERMUX_API_PROVIDER_EXTERNAL) }
                 }
             }
@@ -170,4 +171,30 @@ internal fun installationStatus(installed: Boolean?) = when (installed) {
     true -> L.common.installed
     false -> L.common.notInstalled
     null -> L.common.checking
+}
+
+@Composable
+private fun TermuxRadioRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick, enabled = enabled)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

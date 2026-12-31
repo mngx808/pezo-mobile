@@ -74,9 +74,7 @@ internal fun ServerDraft.Security() {
                     onClick = {
                         confirmNewPhoneKey = false
                         ai.antigem.data.remote.LocalServerAuth.rotate(context)
-                        coroutineScope.launch(Dispatchers.IO) { runCatching { ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(context) } }
-                        ai.antigem.ui.browser.BrowserExtensionManager.instance.restartHost()
-                        Toast.makeText(context, L.settings.serversSettings.newKeyMcpRepair, Toast.LENGTH_LONG).show()
+                                                                        Toast.makeText(context, L.settings.serversSettings.newKeyMcpRepair, Toast.LENGTH_LONG).show()
                     },
                     shape = RoundedCornerShape(8.dp)
                 ) { Text(L.settings.serversSettings.makeNewKey, fontWeight = FontWeight.Bold) }

@@ -21,7 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ai.antigem.ui.settings.connections.runtimeName
 import ai.antigem.ui.settings.search.searchDependency
-import ai.antigem.data.local.chroot.ChrootManager
 import androidx.compose.ui.text.font.FontWeight
 
 /** Non-secret readings shared across visits within one Settings window. */
@@ -129,8 +128,6 @@ private fun TabDestination(prefs: AuthPreferences, destination: AuthPreferences.
         pc == null && destination == null -> L.common.loading
         pc == null && destination != null && (AuthPreferences.remoteShell || destination.ssh) ->
             L.settings.terminal.ssh(destination.user, destination.host, destination.port)
-        prefs.isChrootModeSync() && ChrootManager.activePath.homeValue() != null ->
-            L.settings.connections.local(ChrootManager.activeInstallNow()?.name ?: L.common.ubuntuChroot)
         else -> L.settings.connections.local(L.settings.shell.antigem)
     }
     Text(L.settings.terminal.tabs(location), fontWeight = FontWeight.Medium)

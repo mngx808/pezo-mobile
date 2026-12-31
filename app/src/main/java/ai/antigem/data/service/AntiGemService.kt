@@ -26,7 +26,6 @@ import ai.antigem.MainActivity
 import ai.antigem.R
 import ai.antigem.data.local.LocalServerManager
 import ai.antigem.data.local.LocalTerminalManager
-import ai.antigem.ui.bubble.FloatingChatActivity
 import ai.antigem.ui.components.PermissionUtils
 import ai.antigem.ui.components.pet.PetFloating
 import kotlinx.coroutines.CoroutineScope
@@ -310,12 +309,11 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Float Window Action
-        val floatIntent = Intent(this, FloatingChatActivity::class.java).apply {
+        // Open Chat Action
+        val floatIntent = Intent(this, ai.antigem.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val floatPendingIntent = PendingIntent.getActivity(
             this, 3, floatIntent,
@@ -383,12 +381,6 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             LocalTerminalManager.closeAll()
         } catch (e: Exception) {
             Log.w(TAG, "Error closing terminal sessions: ${e.message}")
-        }
-        // the Ubuntu chroot runs outside the app's processes: Settings → Ubuntu chroot says what happens to it now
-        try {
-            ai.antigem.data.local.chroot.ChrootManager.onAppExit(this)
-        } catch (e: Exception) {
-            Log.w(TAG, "Error applying the chroot exit setting: ${e.message}")
         }
         try {
             // An Exit from the notification can happen while an AntiGem activity is on screen.

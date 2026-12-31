@@ -49,8 +49,6 @@ import ai.antigem.data.miniapps.MiniAppPermissions
 import ai.antigem.data.miniapps.MiniAppRuntime
 import ai.antigem.data.miniapps.MiniApps
 import ai.antigem.theme.ThemeManager
-import ai.antigem.ui.browser.BrowserExtensionManager
-import ai.antigem.ui.browser.ErudaHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -238,8 +236,7 @@ class MiniAppPage(private val host: MiniAppHost, app: MiniApp, override val path
 
     fun openDevtools() {
         devtools = true
-        ErudaHelper.inject(webView, true)
-    }
+            }
 
     /** Back: the app's onBack handler first, then the page history, else [done] gets false (leave the page). */
     fun handleBack(done: (Boolean) -> Unit) {
@@ -636,7 +633,7 @@ class MiniAppPage(private val host: MiniAppHost, app: MiniApp, override val path
             val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
             when (ai.antigem.data.files.FileKinds.of(file.name)) {
                 ai.antigem.data.files.FileKind.AUDIO -> ai.antigem.data.audio.AudioPlayback.open(ctx, uri, file.name)
-                ai.antigem.data.files.FileKind.PDF -> ai.antigem.ui.reader.PdfActivity.open(ctx, uri, file.name)
+                ai.antigem.data.files.FileKind.PDF -> runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                 else -> throw MiniAppError("TypeError", "Unsupported preview type")
             }
             null
@@ -872,11 +869,6 @@ class MiniAppPage(private val host: MiniAppHost, app: MiniApp, override val path
     private val mcpTools = HashMap<String, JSONArray>()
 
     private suspend fun mcpRaw(server: String, list: Boolean, tool: String = "", args: JSONObject = JSONObject()): Any? {
-        if (server.startsWith("extension_")) {
-            val ext = BrowserExtensionManager.instance
-            val id = server.removePrefix("extension_")
-            return withContext(Dispatchers.IO) { if (list) ext.tools(id) else ext.callTool(id, tool, args) }
-        }
         val req = JSONObject().put("jsonrpc", "2.0").put("id", 1)
             .put("method", if (list) "tools/list" else "tools/call")
             .put("params", if (list) JSONObject() else JSONObject().put("name", tool).put("arguments", args))

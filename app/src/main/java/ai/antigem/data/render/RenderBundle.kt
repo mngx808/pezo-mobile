@@ -46,7 +46,7 @@ object RenderBundle {
     /** What the TikZ bundle adds to TikZJax's own packages. */
     const val TIKZ_EXTRAS = "circuitikz 1.0, pgfplots 1.18.1, chemfig 1.4, tikz-cd 1.0, amsmath, amssymb"
     /** Mermaid from the internet when the bundled copy isn't used: pinned to the bundle's version, so agents are told one exact version. */
-    const val MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@10.9.8/dist/mermaid.min.js"
+    const val MERMAID_CDN = "" // Disabled in Pezo Mobile v2 (zero external CDN leak)
 
     // ------------------------------------------------------------------ serving
 

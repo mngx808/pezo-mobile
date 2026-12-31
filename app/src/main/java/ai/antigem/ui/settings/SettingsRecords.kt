@@ -1,7 +1,6 @@
 package ai.antigem.ui.settings
 
 import ai.antigem.data.files.storage.StorageEndpoint
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.pc.PcConnect
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.i18n.L
@@ -16,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 internal fun SettingsRecords(content: @Composable (StorageEndpoint) -> Unit) {
     val context = LocalContext.current
     val pc = PcConnect.activeId.homeValue()
-    val root = if (AuthPreferences.currentRemoteMode) null else ChrootManager.activePath.homeValue()
+    val root: String? = null
     // ServerDraft also ticks for a terminal-only SSH save. Re-read the destination on that
     // signal, but keep the open editor if the bridge didn't change.
     val bridge = remember(ServerDraft.revision, pc, root, LocalSettingsPresented.current) {

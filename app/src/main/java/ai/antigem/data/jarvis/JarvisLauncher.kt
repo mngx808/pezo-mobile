@@ -212,7 +212,7 @@ object JarvisLauncher {
         ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
             .setShortLabel("Jarvis")
             .setLongLabel(L.jarvis.launcher.talkToJarvis)
-            .setIcon(ai.antigem.data.homescreen.ShortcutIcons.icon(context, SHORTCUT_ID) ?: IconCompat.createWithResource(context, R.drawable.ic_shortcut_jarvis))
+            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_jarvis))
             .setIntent(Intent(context, JarvisTalkActivity::class.java).setAction(ACTION_TALK))
             .build()
 
@@ -229,11 +229,6 @@ object JarvisLauncher {
 
     /** "Add to home screen": the icon dialog first, then [pinShortcut]; [onFail] when the launcher can't add it. */
     fun askPin(context: Context, onFail: (Context) -> Unit) {
-        ai.antigem.data.homescreen.ShortcutIconPicker.ask(
-            context,
-            ai.antigem.data.homescreen.ShortcutIconPicker.Request(
-                SHORTCUT_ID, "Jarvis", { IconCompat.createWithResource(it, R.drawable.ic_shortcut_jarvis) }
-            ) { c -> if (!pinShortcut(c)) onFail(c) }
-        )
+        if (!pinShortcut(context)) onFail(context)
     }
 }

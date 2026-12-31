@@ -254,7 +254,7 @@ fun IncomingShareDialog(
                                 }
                             (k == FileKind.PDF || single.mime == "application/pdf") && single.uri != null ->
                                 ShareOption(Icons.Outlined.PictureAsPdf, L.files.explorerDialogs.viewInAntigem, L.capture.previewPdf) {
-                                    ai.antigem.ui.reader.PdfActivity.open(context, single.uri, single.name)
+                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(single.uri, "application/pdf").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                                     onDismiss()
                                 }
                             k == FileKind.IMAGE -> ShareOption(Icons.Outlined.Image, L.files.incomingShare.viewInIde, L.files.incomingShare.imageViewerWithZoom) {

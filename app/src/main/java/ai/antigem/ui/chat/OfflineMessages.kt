@@ -6,7 +6,7 @@ import ai.antigem.data.agent.agy.AgyAccessTarget
 import ai.antigem.data.agent.queue.*
 import ai.antigem.data.files.AttachedFiles
 import ai.antigem.data.files.FileExplorerApi
-import ai.antigem.data.homescreen.HomeLinks
+import ai.antigem.data.navigation.PezoLinks
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.domain.model.ChatAttachment
 import ai.antigem.ui.components.AppToastHelper
@@ -118,7 +118,7 @@ internal suspend fun ChatViewModel.watchOffline(context: Context) {
         runCatching {
             if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
                 NotificationChannel("outbox", L.capture.queued, NotificationManager.IMPORTANCE_DEFAULT))
-            val link = HomeLinks.intent(context, HomeLinks.Target.Chat(v.queue.key.agent, v.queue.key.chat))
+            val link = PezoLinks.intent(context, PezoLinks.Target.Chat(v.queue.key.agent, v.queue.key.chat))
             val open = PendingIntent.getActivity(context, 4931, link, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             manager.notify(4931, NotificationCompat.Builder(context, "outbox").setSmallIcon(R.drawable.ic_notif_jarvis)
                 .setContentTitle(L.capture.ready).setContentText(L.capture.review)

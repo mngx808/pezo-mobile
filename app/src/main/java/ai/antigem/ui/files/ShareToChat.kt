@@ -2,7 +2,7 @@ package ai.antigem.ui.files
 
 import ai.antigem.i18n.L
 import ai.antigem.data.files.IncomingItem
-import ai.antigem.data.homescreen.HomeIcons
+import ai.antigem.data.navigation.PezoLinks
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.domain.model.Conversation
 import ai.antigem.ui.chat.ChatViewModel
@@ -71,7 +71,7 @@ internal fun ShareToChat(
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             agents.forEach { agent ->
                                 OutlinedButton({ choose(agent, null, text, selected) }, enabled = current != null) {
-                                    Text(HomeIcons.agentLabel(agent))
+                                    Text(PezoLinks.agentLabel(agent))
                                 }
                             }
                         }
@@ -82,7 +82,7 @@ internal fun ShareToChat(
                             color = MaterialTheme.colorScheme.surfaceContainer) {
                             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                 Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOf(HomeIcons.agentLabel(chat.agent), chat.workspaceUri.substringAfterLast('/'))
+                                Text(listOf(PezoLinks.agentLabel(chat.agent), chat.workspaceUri.substringAfterLast('/'))
                                     .filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                             }
                         }

@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
 import ai.antigem.data.local.LocalTerminalBridge
-import ai.antigem.ui.browser.BrowserSessionManager
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,17 +19,12 @@ import java.util.concurrent.Executors
 
 /**
  * Embedded Local Bridge Server providing JSON-RPC 2.0 MCP and REST APIs
- * for Browser Automation (Screenshots, DOM Inspection, Interactions, Logs)
- * and Live Terminal Control (Commands, Keystrokes, Output inspection).
+ * for live terminal, notes, jarvis, theme, language, pet, mini-app developer, and team tools.
  */
 class AndroidLocalBridgeServer private constructor() {
 
     enum class McpEndpoint(val serverName: String) {
-        BROWSER("browser_mcp"),
         TERMINAL("terminal_mcp"),
-        GOOGLE_FLOW("google_flow_mcp"),
-        EXTENSION_DEVELOPER("custom_plugin_developer_mcp"),
-        ANDROID("android_automation_mcp"),
         NOTES("notes_mcp"),
         JARVIS("jarvis_mcp"),
         THEME("theme_mcp"),
@@ -40,35 +34,23 @@ class AndroidLocalBridgeServer private constructor() {
     }
 
     companion object {
-        /** The plugin developer MCP's preset name; older installs added it as [LEGACY_DEVELOPER_MCP_NAME] (same URL, still works). */
-        const val DEVELOPER_MCP_NAME = "custom_plugin_developer_mcp"
-        const val LEGACY_DEVELOPER_MCP_NAME = "webview_extension_developer_mcp"
-        const val ANDROID_AUTOMATION_MCP_NAME = "android_automation_mcp"
         const val NOTES_MCP_NAME = "notes_mcp"
         const val JARVIS_MCP_NAME = "jarvis_mcp"
         const val THEME_MCP_NAME = "theme_mcp"
         const val LANGUAGE_MCP_NAME = "language_mcp"
         const val PET_MCP_NAME = "pet_mcp"
         const val MINI_APP_DEVELOPER_MCP_NAME = "mini_app_developer_mcp"
-        /** network_mcp lives in the Network Interceptor engine (Go); /network forwards to it (NetcapManager). */
-        const val NETWORK_MCP_NAME = "network_mcp"
-        fun isDeveloperMcpName(name: String) = name == DEVELOPER_MCP_NAME || name == LEGACY_DEVELOPER_MCP_NAME
         private const val TAG = "AndroidBridgeServer"
         private const val MAX_HEADER_BYTES = 64 * 1024
-        /** Uploads arrive as base64 in JSON: allow large bodies, but not unbounded ones. */
         private const val MAX_BODY_BYTES = 512L * 1024 * 1024
-        /** Differs from the old com.termux build's port so both apps can run together. */
         val DEFAULT_PORT = ai.antigem.BuildConfig.BROWSER_MCP_PORT
-        val EXTENSION_HOST_PORT = DEFAULT_PORT + 100
         val instance: AndroidLocalBridgeServer by lazy { AndroidLocalBridgeServer() }
     }
 
     private var serverSocket: ServerSocket? = null
     private var isRunning = false
     private val serverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    // one thread per open request: Flow calls wait up to ~50 s each, so a fixed pool would make parallel calls queue
     private val clientThreadPool = Executors.newCachedThreadPool()
-    /** Times of the wrong-key requests in the last minute (see the key check in handleClient). */
     private val authFailures = ArrayDeque<Long>()
     private val AUTH_FAILURES_PER_MINUTE = 20
     private var appContext: Context? = null
@@ -78,12 +60,9 @@ class AndroidLocalBridgeServer private constructor() {
     fun start(context: Context, port: Int = DEFAULT_PORT) {
         if (isRunning) return
         appContext = context.applicationContext
-        LocalServerAuth.key(context) // created now, so the first request does not wait for it
-        BrowserSessionManager.instance.init(context)
+        LocalServerAuth.key(context)
         LocalTerminalBridge.instance.init(context)
-        ai.antigem.ui.browser.BrowserExtensionManager.instance.init(context)
         ai.antigem.data.remote.CustomSlashCommands.init(context)
-        ai.antigem.ui.browser.PluginRepositories.init(context)
 
         serverScope.launch {
             try {
@@ -104,10 +83,7 @@ class AndroidLocalBridgeServer private constructor() {
                 ai.antigem.data.security.LocalPorts.add(boundPort)
                 isRunning = true
                 Log.i(TAG, "Bridge MCP / REST Server running on http://127.0.0.1:$boundPort")
-                // a server (Remote mode) reaches this MCP server through an SSH reverse tunnel: point it at the bound port
                 ai.antigem.data.remote.RemoteServerManager.resyncTunnels()
-                // rish reads the port from a file: rewrite it when it isn't the default one
-                appContext?.let { ctx -> runCatching { ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(ctx) } }
 
                 while (isRunning && !serverSocket!!.isClosed) {
                     val client = serverSocket!!.accept()
@@ -267,45 +243,28 @@ class AndroidLocalBridgeServer private constructor() {
             // Route request
             runBlocking {
                 when {
-                    path == "/browser" -> handleMcpHttp(McpEndpoint.BROWSER, method, body, out)
                     path == "/terminal" -> handleMcpHttp(McpEndpoint.TERMINAL, method, body, out)
-                    path == "/extension_developer" -> handleMcpHttp(McpEndpoint.EXTENSION_DEVELOPER, method, body, out)
-                    path == "/google_flow" -> handleMcpHttp(McpEndpoint.GOOGLE_FLOW, method, body, out)
-                    path == "/android" -> handleMcpHttp(McpEndpoint.ANDROID, method, body, out)
                     path == "/notes" -> handleMcpHttp(McpEndpoint.NOTES, method, body, out)
                     path == "/jarvis" -> handleMcpHttp(McpEndpoint.JARVIS, method, body, out, headers["mcp-session-id"])
                     path == "/theme" -> handleMcpHttp(McpEndpoint.THEME, method, body, out)
                     path == "/language" -> handleMcpHttp(McpEndpoint.LANGUAGE, method, body, out)
                     path == "/pet" -> handleMcpHttp(McpEndpoint.PET, method, body, out)
                     path == "/mini_app_developer" -> handleMcpHttp(McpEndpoint.MINI_APP_DEVELOPER, method, body, out)
-                    // Teams' member tools: /team (shared entry), /team/s/<token> (a member's own), /team/admin (debug builds)
                     path == "/team" || path.startsWith("/team/") -> {
                         val (code, text) = ai.antigem.data.teams.mcp.TeamMcp.handleHttp(path, method, body)
                         sendResponse(out, code, "application/json", text)
-                    }
-                    path == "/network" -> {
-                        val (code, type, text) = ai.antigem.data.netcap.NetcapManager.proxyMcp(ctx, method, body)
-                        if (code == 202 && text.isEmpty()) sendResponse(out, 202, "application/json", "")
-                        else sendResponse(out, code, type, text)
                     }
                     path == "/api/health" -> {
                         val res = JSONObject().apply {
                             put("status", "ok")
                             put("port", boundPort)
-                            put("tabsCount", BrowserSessionManager.instance.tabs.size)
                             put("terminalsCount", LocalTerminalBridge.instance.listSessions().size)
                         }
                         sendResponse(out, 200, "application/json", res.toString())
                     }
-                    path.startsWith("/api/browser/") -> {
-                        handleBrowserRest(path.removePrefix("/api/browser/"), method, body, queryString, out)
-                    }
                     path.startsWith("/api/terminal/") -> {
                         handleTerminalRest(path.removePrefix("/api/terminal/"), method, body, queryString, out)
                     }
-                    // the terminal's rish (Shizuku) and android-su (root): output streamed back, exit code fetched after
-                    path == "/api/device/exec" && method == "POST" -> ai.antigem.data.adb.DeviceAccess.serveExec(headers, req.bytes, input, out)
-                    path == "/api/device/exit" -> ai.antigem.data.adb.DeviceAccess.serveExit(queryString, out)
                     else -> {
                         sendResponse(out, 404, "application/json", "{\"error\": \"Not Found\"}")
                     }
@@ -313,13 +272,12 @@ class AndroidLocalBridgeServer private constructor() {
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Error handling client request ${request?.method} ${request?.rawPath}", t)
-            // never close a request without an answer: the client would only see "EOF"
             val out = output
             val req = request
             if (out != null && req != null && !out.used) {
                 runCatching {
                     val path = req.rawPath.substringBefore("?")
-                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes" || path == "/jarvis" || path == "/theme" || path == "/mini_app_developer" || path == "/network" || path == "/team" || path.startsWith("/team/")) {
+                    if (path == "/terminal" || path == "/notes" || path == "/jarvis" || path == "/theme" || path == "/language" || path == "/pet" || path == "/mini_app_developer" || path == "/team" || path.startsWith("/team/")) {
                         val id = runCatching { JSONObject(req.body).opt("id") }.getOrNull()
                         sendResponse(out, 200, "application/json", jsonRpcError(id, -32603, "Internal error: ${t.message ?: t.javaClass.simpleName}").toString())
                     } else {
@@ -400,9 +358,9 @@ class AndroidLocalBridgeServer private constructor() {
      * Null when [serverName] is not one of this server's endpoints. Jarvis needs a session, so it is not offered.
      */
     suspend fun callMcpInProcess(context: Context, serverName: String, request: JSONObject): JSONObject? {
-        // Jarvis needs a session; the developer servers install plugins or script other apps: never for a mini app
+        // Jarvis needs a session; the developer server is not offered to mini apps
         val endpoint = McpEndpoint.entries.firstOrNull {
-            it.serverName == serverName && it != McpEndpoint.JARVIS && it != McpEndpoint.MINI_APP_DEVELOPER && it != McpEndpoint.EXTENSION_DEVELOPER
+            it.serverName == serverName && it != McpEndpoint.JARVIS && it != McpEndpoint.MINI_APP_DEVELOPER
         } ?: return null
         if (appContext == null) start(context)
         return runMcpRequest(request, endpoint)
@@ -474,24 +432,16 @@ class AndroidLocalBridgeServer private constructor() {
             if (id != null) put("id", id)
         }
 
-        // Android automation can control the whole phone, so it refuses to connect until the user grants it in Settings → Android Automation
-        if (endpoint == McpEndpoint.ANDROID && method != "ping") {
-            ai.antigem.data.automation.AndroidAutomation.notReadyMessage(appContext!!)?.let { return jsonRpcError(id, -32001, it) }
-        }
-
         when (method) {
             "initialize" -> {
                 val result = JSONObject().apply {
                     put("protocolVersion", "2024-11-05")
-                    if (endpoint == McpEndpoint.ANDROID) put("instructions", ai.antigem.data.automation.AndroidAutomation.instructions(appContext!!))
                     if (endpoint == McpEndpoint.NOTES) put("instructions", ai.antigem.data.notes.NotesMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.JARVIS) put("instructions", ai.antigem.data.jarvis.JarvisMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.THEME) put("instructions", ai.antigem.theme.ThemeMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.LANGUAGE) put("instructions", ai.antigem.i18n.LanguageMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.PET) put("instructions", ai.antigem.ui.components.pet.pack.PetMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.MINI_APP_DEVELOPER) put("instructions", ai.antigem.ui.miniapps.MiniAppDevMcp.INSTRUCTIONS)
-                    if (endpoint == McpEndpoint.BROWSER) put("instructions", ai.antigem.ui.browser.mcp.BrowserMcp.INSTRUCTIONS + (appContext?.let { ai.antigem.data.rea.ReaManager.browserMcpNote(it) } ?: ""))
-                    if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) put("instructions", "Start with webview_extension_docs. Read developer-mcp.md and the required API references, create a draft, write files, install or update, discover tools with webview_extension_test, and inspect logs to fix failures. No app source or manual ZIP handling is needed.")
                     put("capabilities", JSONObject().apply {
                         put("tools", JSONObject())
                     })
@@ -516,7 +466,7 @@ class AndroidLocalBridgeServer private constructor() {
                 val availableTools = getMcpToolsList(endpoint)
                 val toolExists = (0 until availableTools.length()).any {
                     availableTools.getJSONObject(it).getString("name") == toolName
-                } || (endpoint == McpEndpoint.BROWSER && ai.antigem.ui.browser.mcp.BrowserMcp.isHiddenTool(toolName))
+                }
                 if (!toolExists) {
                     res.put("error", JSONObject().apply {
                         put("code", -32601)
@@ -538,18 +488,14 @@ class AndroidLocalBridgeServer private constructor() {
     }
 
     private suspend fun getMcpToolsList(endpoint: McpEndpoint): JSONArray {
-        if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) return ai.antigem.ui.browser.WebViewExtensionDeveloper.tools(appContext!!)
-        if (endpoint == McpEndpoint.ANDROID) return ai.antigem.data.automation.AndroidAutomation.tools(appContext!!)
         if (endpoint == McpEndpoint.NOTES) return ai.antigem.data.notes.NotesMcp.tools()
         if (endpoint == McpEndpoint.JARVIS) return ai.antigem.data.jarvis.JarvisMcp.tools()
         if (endpoint == McpEndpoint.THEME) return ai.antigem.theme.ThemeMcp.tools()
         if (endpoint == McpEndpoint.LANGUAGE) return ai.antigem.i18n.LanguageMcp.tools()
         if (endpoint == McpEndpoint.PET) return ai.antigem.ui.components.pet.pack.PetMcp.tools()
         if (endpoint == McpEndpoint.MINI_APP_DEVELOPER) return ai.antigem.ui.miniapps.MiniAppDevMcp.tools()
-        if (endpoint == McpEndpoint.BROWSER) return ai.antigem.ui.browser.mcp.BrowserMcp.tools()
         val tools = JSONArray()
         val terminalEnabled = endpoint == McpEndpoint.TERMINAL
-        val flowEnabled = endpoint == McpEndpoint.GOOGLE_FLOW
 
     if (terminalEnabled) {
             // 10. Terminal List Sessions
@@ -639,31 +585,16 @@ class AndroidLocalBridgeServer private constructor() {
             })
         }
 
-        if (flowEnabled) {
-            val extensionTools = ai.antigem.ui.browser.BrowserExtensionManager.instance.tools("google-flow")
-            for (i in 0 until extensionTools.length()) {
-                val tool = extensionTools.getJSONObject(i)
-                if (tool.optString("name").startsWith("flow_")) tools.put(tool)
-            }
-        }
-
         return tools
     }
 
     private suspend fun executeMcpToolCall(toolName: String, args: JSONObject): JSONObject {
-        if (toolName.startsWith("webview_extension_")) return ai.antigem.ui.browser.WebViewExtensionDeveloper.call(appContext!!, toolName, args)
-        if (toolName.startsWith("android_")) return ai.antigem.data.automation.AndroidAutomation.call(appContext!!, toolName, args)
         if (toolName.startsWith("notes_")) return ai.antigem.data.notes.NotesMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("jarvis_")) return ai.antigem.data.jarvis.JarvisMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("theme_")) return ai.antigem.theme.ThemeMcp.call(toolName, args)
         if (toolName.startsWith("language_")) return ai.antigem.i18n.LanguageMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("pet_")) return ai.antigem.ui.components.pet.pack.PetMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("miniapp_")) return ai.antigem.ui.miniapps.MiniAppDevMcp.call(appContext!!, toolName, args)
-        if (toolName.startsWith("browser_")) return ai.antigem.ui.browser.mcp.BrowserMcp.call(appContext!!, toolName, args)
-
-        if (toolName.startsWith("flow_")) {
-            return ai.antigem.ui.browser.BrowserExtensionManager.instance.callTool("google-flow", toolName, args)
-        }
 
         val tBridge = LocalTerminalBridge.instance
         val content = JSONArray()
@@ -773,307 +704,6 @@ class AndroidLocalBridgeServer private constructor() {
     // ==========================================
     // REST API HANDLERS
     // ==========================================
-
-    private suspend fun handleBrowserRest(
-        subPath: String,
-        httpMethod: String,
-        body: String,
-        query: String,
-        out: OutputStream
-    ) {
-        val bManager = BrowserSessionManager.instance
-        val bodyJson = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
-
-        when (subPath) {
-            "tabs" -> {
-                sendResponse(out, 200, "application/json", bManager.listTabsJson().toString())
-            }
-            "open" -> {
-                val url = bodyJson.optString("url", "")
-                val newTab = bodyJson.optBoolean("new_tab", false)
-                val tab = withContext(Dispatchers.Main) {
-                    val previous = bManager.getActiveTab()?.id
-                    val target = bodyJson.optString("tab_id").ifBlank { null }
-                    if (target != null && bManager.tabs.none { it.id == target }) throw IllegalArgumentException("Tab not found: $target")
-                    bManager.openUrl(url, tabId = target, newTab = newTab, desktopMode = if (bodyJson.has("desktop")) bodyJson.optBoolean("desktop") else null).also {
-                        if (!bodyJson.optBoolean("active", true) && previous != null) bManager.switchTab(previous)
-                    }
-                }
-                sendResponse(out, 200, "application/json", tab.toSummaryJson().toString())
-            }
-            "update" -> {
-                val response = withContext(Dispatchers.Main) {
-                    val tab = bManager.tabs.firstOrNull { it.id == bodyJson.optString("tab_id") } ?: throw IllegalArgumentException("Tab not found")
-                    if (bodyJson.has("url")) bManager.openUrl(bodyJson.getString("url"), tabId = tab.id)
-                    if (bodyJson.optBoolean("active")) bManager.switchTab(tab.id)
-                    tab.toSummaryJson()
-                }
-                sendResponse(out, 200, "application/json", response.toString())
-            }
-            "devtools" -> {
-                val tab = withContext(Dispatchers.Main) {
-                    val found = bManager.tabs.firstOrNull { it.id == bodyJson.optString("tab_id") } ?: throw IllegalArgumentException("Tab not found")
-                    // the plugin host asks for a tab's DevTools socket: plugins hold debugging on (WebDebug)
-                    ai.antigem.ui.browser.WebDebug.hold("plugins")
-                    if (found.webView == null) bManager.ensureWebViewAttached(appContext!!, found, false)
-                    found
-                }
-                bManager.evaluateJs(tab.id, "window.__antigemTabId=${JSONObject.quote(tab.id)}").getOrThrow()
-                sendResponse(out, 200, "application/json", JSONObject().put("socket", "webview_devtools_remote_${android.os.Process.myPid()}").toString())
-            }
-            "zoom" -> {
-                withContext(Dispatchers.Main) {
-                    val tab = bManager.tabs.firstOrNull { it.id == bodyJson.optString("tab_id") } ?: throw IllegalArgumentException("Tab not found")
-                    val view = tab.webView ?: throw IllegalStateException("Tab has no WebView")
-                    val current = runCatching { JSONObject(bManager.evaluateJs(tab.id, "JSON.stringify({scale:window.visualViewport?.scale||1})").getOrThrow()).getDouble("scale") }.getOrDefault(1.0)
-                    view.zoomBy((bodyJson.optDouble("factor", 1.0) / current).toFloat().coerceIn(0.01f, 100f))
-                }
-                sendResponse(out, 200, "application/json", "{\"success\":true}")
-            }
-            "automation" -> {
-                val tab = withContext(Dispatchers.Main) {
-                    val found = bManager.tabs.firstOrNull { it.id == bodyJson.optString("tab_id") } ?: throw IllegalArgumentException("Tab not found")
-                    ai.antigem.ui.browser.BrowserAutomationController.update(found, bodyJson.optString("owner"),
-                        if (bodyJson.has("busy")) bodyJson.optBoolean("busy") else null,
-                        if (bodyJson.has("locked")) bodyJson.optBoolean("locked") else null)
-                    found
-                }
-                bodyJson.optJSONObject("tap")?.let { tap ->
-                    bManager.dispatchTap(tab.id, tap.getDouble("fx").toFloat(), tap.getDouble("fy").toFloat()).getOrThrow()
-                }
-                sendResponse(out, 200, "application/json", "{\"success\":true}")
-            }
-            "media/frame", "media/info" -> {
-                val file = File(bodyJson.getString("path"))
-                require(file.isFile) { "Media file not found" }
-                val retriever = android.media.MediaMetadataRetriever()
-                val result = try {
-                    retriever.setDataSource(file.absolutePath)
-                    val duration = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                    if (subPath == "media/info") JSONObject().put("duration", duration / 1000.0)
-                    else {
-                        val atMs = (if (bodyJson.has("at_seconds")) (bodyJson.getDouble("at_seconds") * 1000).toLong() else duration - 50).coerceIn(0, maxOf(0, duration - 1))
-                        val bitmap = retriever.getFrameAtTime(atMs * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST) ?: throw IllegalStateException("Could not extract video frame")
-                        val target = File(file.parentFile, "frame_${file.nameWithoutExtension}_${atMs}.png")
-                        try { target.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } finally { bitmap.recycle() }
-                        JSONObject().put("path", target.absolutePath)
-                    }
-                } finally { retriever.release() }
-                sendResponse(out, 200, "application/json", result.toString())
-            }
-            "screenshot" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val fullPage = bodyJson.optBoolean("full_page", false)
-                val quality = bodyJson.optInt("quality", 80)
-                val res = bManager.captureScreenshotBase64(tabId, fullPage, quality)
-                if (res.isSuccess) {
-                    val json = JSONObject().apply {
-                        put("success", true)
-                        put("image", res.getOrNull())
-                    }
-                    sendResponse(out, 200, "application/json", json.toString())
-                } else {
-                    sendResponse(out, 500, "application/json", "{\"error\": \"${res.exceptionOrNull()?.message}\"}")
-                }
-            }
-            "inspect" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val res = bManager.inspectDom(tabId)
-                if (res.isSuccess) {
-                    sendResponse(out, 200, "application/json", res.getOrNull()!!.toString())
-                } else {
-                    sendResponse(out, 500, "application/json", "{\"error\": \"${res.exceptionOrNull()?.message}\"}")
-                }
-            }
-            "interact" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val action = bodyJson.optString("action", "")
-                val selector = bodyJson.optString("selector").ifBlank { null }
-                when (action) {
-                    "click" -> {
-                        val x = if (bodyJson.has("x")) bodyJson.optDouble("x").toFloat() else null
-                        val y = if (bodyJson.has("y")) bodyJson.optDouble("y").toFloat() else null
-                        val res = bManager.clickElement(tabId, selector, x, y)
-                        sendResponse(out, if (res.isSuccess) 200 else 500, "application/json", "{\"success\": ${res.isSuccess}}")
-                    }
-                    "type" -> {
-                        val text = bodyJson.optString("text", "")
-                        val clear = bodyJson.optBoolean("clear_first", false)
-                        val res = bManager.typeText(tabId, selector ?: "input", text, clear)
-                        sendResponse(out, if (res.isSuccess) 200 else 500, "application/json", "{\"success\": ${res.isSuccess}}")
-                    }
-                    "scroll" -> {
-                        val dx = bodyJson.optInt("dx", 0)
-                        val dy = bodyJson.optInt("dy", 0)
-                        val res = bManager.scrollPage(tabId, dx, dy, selector)
-                        sendResponse(out, if (res.isSuccess) 200 else 500, "application/json", "{\"success\": ${res.isSuccess}}")
-                    }
-                    else -> {
-                        sendResponse(out, 400, "application/json", "{\"error\": \"Invalid action\"}")
-                    }
-                }
-            }
-            "logs" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val level = bodyJson.optString("level").ifBlank { null }
-                val logs = bManager.getConsoleLogs(tabId, level)
-                val netErrors = bManager.getNetworkErrors(tabId)
-                val res = JSONObject().apply {
-                    put("consoleLogs", JSONArray().apply { logs.forEach { put(it.toJsonObject()) } })
-                    put("networkErrors", JSONArray().apply { netErrors.forEach { put(it.toJsonObject()) } })
-                }
-                sendResponse(out, 200, "application/json", res.toString())
-            }
-            "eval" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val script = bodyJson.optString("script", "")
-                val res = bManager.evaluateJs(tabId, script)
-                if (res.isSuccess) {
-                    val raw = res.getOrNull().orEmpty()
-                    val responseJson = JSONObject().apply {
-                        put("success", true)
-                        put("result", raw)
-                    }
-                    sendResponse(out, 200, "application/json", responseJson.toString())
-                } else {
-                    sendResponse(out, 500, "application/json", JSONObject().apply {
-                        put("success", false)
-                        put("error", res.exceptionOrNull()?.message ?: "evaluateJs failed")
-                    }.toString())
-                }
-            }
-            "tap" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val x = bodyJson.optDouble("x", 0.0).toFloat()
-                val y = bodyJson.optDouble("y", 0.0).toFloat()
-                val tab = if (tabId.isNullOrBlank()) bManager.getActiveTab() else bManager.tabs.find { it.id == tabId }
-                val wv = tab?.webView
-                val res = if (wv != null && wv.width > 0 && wv.height > 0) {
-                    val fx = if (x > 1f) (x / wv.width).coerceIn(0f, 1f) else x.coerceIn(0f, 1f)
-                    val fy = if (y > 1f) (y / wv.height).coerceIn(0f, 1f) else y.coerceIn(0f, 1f)
-                    bManager.dispatchTap(tabId, fx, fy)
-                } else {
-                    bManager.dispatchTap(tabId, x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
-                }
-                sendResponse(out, if (res.isSuccess) 200 else 500, "application/json", JSONObject().apply {
-                    put("success", res.isSuccess)
-                    if (res.isFailure) put("error", res.exceptionOrNull()?.message)
-                }.toString())
-            }
-            "upload" -> {
-                // chrome.antigem.uploadFiles from extensions; paths were checked by the extension host
-                val paths = bodyJson.optJSONArray("file_paths")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-                val res = bManager.uploadFiles(
-                    bodyJson.optString("tab_id").ifBlank { null }, paths, bodyJson.optString("selector").ifBlank { null },
-                    fx = if (bodyJson.has("fx")) bodyJson.getDouble("fx").toFloat() else null,
-                    fy = if (bodyJson.has("fy")) bodyJson.getDouble("fy").toFloat() else null,
-                    method = bodyJson.optString("method").ifBlank { "auto" },
-                    timeoutMs = bodyJson.optLong("timeout_ms", 10_000).coerceIn(1_000, 30_000)
-                )
-                sendResponse(out, if (res.isSuccess) 200 else 400, "application/json",
-                    (res.getOrNull()?.put("success", true) ?: JSONObject().put("success", false).put("error", res.exceptionOrNull()?.message)).toString())
-            }
-            "key" -> {
-                val tabId = bodyJson.optString("tab_id").ifBlank { null }
-                val key = bodyJson.optString("key", "")
-                val keyCode = when (key.uppercase()) {
-                    "ENTER", "RETURN" -> KeyEvent.KEYCODE_ENTER
-                    "ESCAPE", "ESC" -> KeyEvent.KEYCODE_ESCAPE
-                    "BACKSPACE" -> KeyEvent.KEYCODE_DEL
-                    "TAB" -> KeyEvent.KEYCODE_TAB
-                    "SPACE" -> KeyEvent.KEYCODE_SPACE
-                    else -> bodyJson.optInt("code", KeyEvent.KEYCODE_UNKNOWN)
-                }
-                val res = if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                    bManager.dispatchKey(tabId, keyCode)
-                } else {
-                    Result.failure(Exception("Unknown key: $key"))
-                }
-                sendResponse(out, if (res.isSuccess) 200 else 500, "application/json", JSONObject().apply {
-                    put("success", res.isSuccess)
-                    if (res.isFailure) put("error", res.exceptionOrNull()?.message)
-                }.toString())
-            }
-            "close" -> {
-                val tabId = bodyJson.optString("tab_id", "")
-                val closed = withContext(Dispatchers.Main) { if (tabId.isNotBlank()) bManager.closeTab(tabId) else false }
-                sendResponse(out, if (closed) 200 else 404, "application/json", JSONObject().apply {
-                    put("success", closed)
-                }.toString())
-            }
-            "cookies" -> {
-                val url = bodyJson.optString("url", "")
-                if (url.isBlank()) {
-                    sendResponse(out, 400, "application/json", "{\"error\": \"url is required\"}")
-                } else {
-                    val cookieMgr = android.webkit.CookieManager.getInstance()
-                    if (httpMethod == "POST" && bodyJson.has("cookie")) {
-                        val cookieStr = bodyJson.optString("cookie")
-                        cookieMgr.setCookie(url, cookieStr)
-                        cookieMgr.flush()
-                        sendResponse(out, 200, "application/json", "{\"success\": true}")
-                    } else {
-                        val cookies = cookieMgr.getCookie(url) ?: ""
-                        sendResponse(out, 200, "application/json", JSONObject().apply {
-                            put("cookies", cookies)
-                        }.toString())
-                    }
-                }
-            }
-            "extensions" -> {
-                val extMgr = ai.antigem.ui.browser.BrowserExtensionManager.instance
-                val list = extMgr.loadExtensions()
-                val arr = JSONArray()
-                for (ext in list) {
-                    arr.put(ext.toJsonObject())
-                }
-                val res = JSONObject().apply {
-                    put("success", true)
-                    put("extensions", arr)
-                }
-                sendResponse(out, 200, "application/json", res.toString())
-            }
-            "extensions/refresh" -> {
-                val manager = ai.antigem.ui.browser.BrowserExtensionManager.instance
-                manager.refreshExtensions()
-                sendResponse(out, 200, "application/json", "{\"success\":true}")
-            }
-            "extensions/rename" -> {
-                val extension = ai.antigem.ui.browser.BrowserExtensionManager.instance.renameFolder(
-                    bodyJson.getString("id"), bodyJson.getString("folder_name")
-                )
-                sendResponse(out, 200, "application/json", extension.toJsonObject().toString())
-            }
-            "extensions/install" -> {
-                // The IDE bridge checks the ZIP is in the terminal home or shared storage, unpacks and installs it
-                val extension = ai.antigem.ui.browser.BrowserExtensionManager.instance.installDraft(
-                    null, bodyJson.getString("zip_path"), bodyJson.getString("folder_name"),
-                    bodyJson.optString("update_id").takeIf { it.isNotBlank() }
-                )
-                sendResponse(out, 200, "application/json", extension.toJsonObject().toString())
-            }
-            "extensions/toggle" -> {
-                val extMgr = ai.antigem.ui.browser.BrowserExtensionManager.instance
-                val id = bodyJson.optString("id", "")
-                val enabled = bodyJson.optBoolean("enabled", true)
-                if (id.isNotBlank()) {
-                    extMgr.setEnabled(id, enabled)
-                    sendResponse(out, 200, "application/json", "{\"success\": true}")
-                } else {
-                    sendResponse(out, 400, "application/json", "{\"error\": \"Extension id required\"}")
-                }
-            }
-            "extensions/reload" -> {
-                val extMgr = ai.antigem.ui.browser.BrowserExtensionManager.instance
-                val id = bodyJson.optString("id", "")
-                extMgr.reload(id)
-                sendResponse(out, 200, "application/json", "{\"success\": true}")
-            }
-            else -> {
-                sendResponse(out, 404, "application/json", "{\"error\": \"Unknown browser API\"}")
-            }
-        }
-    }
 
     private suspend fun handleTerminalRest(
         subPath: String,

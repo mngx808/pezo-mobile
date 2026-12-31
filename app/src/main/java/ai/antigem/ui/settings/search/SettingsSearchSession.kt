@@ -88,15 +88,14 @@ internal fun rememberSettingsIndex(
     val languages = LanguageManager.languages
     val servers = if (access.allows(SettingsSection.MCP)) names() else emptyList()
     val packs by ai.antigem.ui.components.pet.pack.PetPacks.packs.collectAsState()
-    val path by ai.antigem.data.local.chroot.ChrootManager.activePath.collectAsState()
-    // Retain matches while typing, but retire actionable rows immediately if availability changes.
+        // Retain matches while typing, but retire actionable rows immediately if availability changes.
     return key(language, version, access, path, servers, packs) {
         produceState(IndexLoad(), languages, retry) {
             if (value.failed) value = IndexLoad()
             try {
                 val input = withContext(Dispatchers.IO) {
                     val installed = languages.ifEmpty { LanguageManager.refreshList() }
-                    val chroot = !access.remote && ai.antigem.data.local.chroot.ChrootManager.isActiveNow()
+                    val chroot = false
                     IndexInputs(language, version, installed, access, servers, chroot,
                         ai.antigem.data.local.LocalEnvironmentManager.isTermuxInstalled(app), packs)
                 }

@@ -1,6 +1,5 @@
 package ai.antigem.ui.settings.chat
 
-import ai.antigem.data.netcap.NetcapFeature
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.preferences.BottomNavigation
 import ai.antigem.data.preferences.NavigationSize
@@ -37,7 +36,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun BottomNavigationPage(prefs: AuthPreferences) {
     val config by prefs.bottomNavigation.collectAsState(initial = remember(prefs) { prefs.bottomNavigationSync() })
-    val network = NetcapFeature.active.homeValue()
+    val network = false
     val pins = config.visiblePins(network)
     val editChat = rememberChatPinPicker(prefs)
     val scope = LocalLifecycleOwner.current.lifecycleScope

@@ -8,7 +8,6 @@ import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
 import ai.antigem.domain.model.McpServerState
 import ai.antigem.domain.model.McpServerSpec
-import ai.antigem.ui.browser.BrowserExtensionManager
 import ai.antigem.ui.settings.agents.AgentCard
 import ai.antigem.ui.settings.agents.AgentColumn
 import ai.antigem.ui.settings.components.*
@@ -59,11 +58,9 @@ internal fun AntigravityMcp(
     onOpenReaGroups: () -> Unit = {}
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    var choosePlugin by rememberSaveable { mutableStateOf(false) }
     val wantedServer = ai.antigem.ui.settings.search.LocalSettingsSearchNav.current?.target?.id
     ai.antigem.ui.settings.search.missingSearchItem(!isLoading && wantedServer?.startsWith("mcp:") == true &&
         mcpServers.none { "mcp:${it.name}" == wantedServer })
-    var showReaDialog by ai.antigem.ui.settings.rememberReaEditor()
     var serverToEdit by remember { mutableStateOf<McpServerSpec?>(null) }
     var serverToDelete by remember { mutableStateOf<String?>(null) }
     val serverList = remember { BringIntoViewRequester() }
@@ -91,28 +88,14 @@ internal fun AntigravityMcp(
                 it.name == spec.serverName || (bridge.isDeveloperMcpName(spec.serverName) && bridge.isDeveloperMcpName(it.name))
             }
             // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
-            val netcapOn by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
-            ai.antigem.ui.settings.search.searchDependency(!netcapOn, "settings.dialog.quickPresetsTemplates", L.settings.dialog.quickPresetsTemplates) { it == "netcap.preset.title" }
             val presets = listOfNotNull(
-                McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.customPluginMcp,
-                    hint = L.common.pickAnInstalledPlugin), L.common.customPluginMcp, L.common.pickAnInstalledPlugin,
-                    Icons.Outlined.Extension, null, onClick = { choosePlugin = true }),
-                McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.pluginDeveloper),
-                    L.common.pluginDeveloper, L.settings.dialog.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode,
-                    localSpec(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.miniAppDeveloper),
                     L.common.miniAppDeveloper, L.settings.dialog.buildTestSignMiniApps, androidx.compose.material.icons.Icons.Outlined.Apps,
                     localSpec(bridge.MINI_APP_DEVELOPER_MCP_NAME, "/mini_app_developer")),
-                McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.browser),
-                    L.common.browser, L.common.controlTheInAppBrowser, Icons.Outlined.Language, localSpec("browser_mcp", "/browser")),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.terminal),
                     L.common.terminal, L.settings.dialog.runCommandsInTheTerminal, Icons.Outlined.Terminal, localSpec("terminal_mcp", "/terminal")),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.settings.dialog.android),
                     L.settings.dialog.android, L.settings.dialog.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid,
-                    localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-                McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.netcap.preset.title),
-                    L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck,
-                    localSpec(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.notesToDos),
                     L.common.notesToDos, L.settings.dialog.readEditYourNotes, Icons.Outlined.EditNote, localSpec(bridge.NOTES_MCP_NAME, "/notes")),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.common.jarvis),
@@ -127,10 +110,6 @@ internal fun AntigravityMcp(
                     L.common.stitch, L.settings.dialog.googleStitchUiDesignApiKey, Icons.Outlined.Palette,
                     McpServerSpec(serverName = "stitch", serverUrl = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to ""))),
                 // REA runs in the terminal's proot-distro Ubuntu; the tile picks its tool groups
-                McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.settings.extensions.rea),
-                    L.settings.extensions.rea, L.settings.dialog.reverseEngineeringApkNative, Icons.Outlined.BugReport, null,
-                    onClick = { showReaDialog = true },
-                    added = mcpServers.any { it.spec?.serverUrl.isNullOrBlank() && ai.antigem.data.rea.ReaManager.isReaCommand(it.spec?.command) }),
                 McpPreset(Modifier.searchableSetting(SettingsSection.MCP, L.codex.mcp.customServer)
                     .searchTarget(SettingsSection.MCP, L.settings.environment.pick)
                     .searchTarget(SettingsSection.MCP, L.settings.environment.bearer)
@@ -211,33 +190,6 @@ internal fun AntigravityMcp(
         )
     }
 
-    // REA preset (the same in every agent's MCP settings): a stdio server running the rea-mcp launcher
-    if (showReaDialog && !isLoading) {
-        val reaServers = mcpServers.mapNotNull { srv ->
-            srv.spec?.takeIf { it.serverUrl.isBlank() && ai.antigem.data.rea.ReaManager.isReaCommand(it.command) }?.let { srv.name to it }
-        }.toMap()
-        ReaServerDialog(
-            agent = L.common.antigravity,
-            existing = reaServers.mapValues { it.value.env },
-            takenNames = mcpServers.map { it.name }.toSet(),
-            canReplace = true,
-            onDismiss = { showReaDialog = false },
-            onSave = { name, env ->
-                val base = reaServers[name] ?: McpServerSpec(serverName = name)
-                onSaveServer(base.copy(serverName = name, command = ai.antigem.data.rea.ReaManager.LAUNCHER, args = emptyList(), env = env), null)
-                showReaDialog = false
-            },
-            onOpenRea = onOpenRea,
-            onOpenGroups = onOpenReaGroups
-        )
-    }
-
-    if (choosePlugin) WebViewExtensionMcpPicker(onDismiss = { choosePlugin = false }) { plugin ->
-        serverToEdit = antigravityPluginMcpSpec(plugin.id, mcpServers, deviceId)
-        choosePlugin = false
-        showDialog = true
-    }
-
     // Add / Edit Dialog
     if (showDialog) {
         AddEditMcpServerDialog(
@@ -260,13 +212,7 @@ internal fun antigravityPluginMcpSpec(
     servers: List<McpServerState>,
     deviceId: String
 ): McpServerSpec {
-    val manager = BrowserExtensionManager.instance
-    val name = manager.mcpServerName(pluginId)
-    return servers.firstOrNull { it.name == name }?.spec ?: McpServerSpec(
-        serverName = name,
-        serverUrl = manager.mcpUrl(pluginId),
-        headers = mapOf(McpDeviceId.HEADER to deviceId)
-    )
+    return McpServerSpec(serverName = pluginId, headers = mapOf(McpDeviceId.HEADER to deviceId))
 }
 
 @Composable

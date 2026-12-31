@@ -12,27 +12,21 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- mini app reminders and exact-time background tasks (Android 14+ makes alarms inexact without it) -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.CAMERA" />
     <!-- ADB Connect: turns Wireless debugging back on by itself. Only the shell user can grant it (pm grant through adb,
          Shizuku or root); nothing else uses it -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <!-- Signature-level private permissions to protect internal Termux and API receivers/services -->
     <permission
@@ -45,12 +39,8 @@
     <uses-permission android:name="${applicationId}.permission.RUN_COMMAND" />
     <uses-permission android:name="${applicationId}.permission.API" />
     <!-- Home-screen shortcuts on Android 7 launchers (Android 8+ asks the launcher directly) -->
-    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <!-- Private Space: fingerprint unlock (BiometricPrompt, Android 9+) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <application
         android:name=".AntiGemApplication"
@@ -58,7 +48,6 @@
         android:largeHeap="true"
         android:hasFragileUserData="true"
         android:manageSpaceActivity="ai.antigem.ui.settings.ManageSpaceActivity"
-        android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -81,10 +70,6 @@
         <!-- Crash screen: its own process, so it has fresh memory (works after an out-of-memory crash too) -->
         <service android:name="ai.antigem.data.audio.VoiceNoteService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name="ai.antigem.data.audio.AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-        <service android:name="ai.antigem.ui.reader.PdfWorker" android:exported="false"
-            android:isolatedProcess="true" android:process=":pdf_reader" />
-        <activity android:name="ai.antigem.ui.reader.PdfActivity" android:exported="false" />
-
         <activity
             android:name=".crash.CrashActivity"
             android:exported="false"
@@ -220,101 +205,13 @@
 
         <!-- "Interceptor": the Network Interceptor's page in its own window (own task), also the source of its
              picture-in-picture window when AntiGem may not draw over other apps -->
-        <!-- The virtual screen's live preview (docs/vscreen/04-preview-ui.md) -->
-        <activity
-            android:name="ai.antigem.ui.vscreen.VScreenActivity"
-            android:exported="false"
-            android:label="@string/app_name"
-            android:launchMode="singleTask"
-            android:taskAffinity="${applicationId}.vscreen"
-            android:theme="@style/Theme.Gemini"
-            android:resizeableActivity="true"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
-            android:windowSoftInputMode="stateHidden|adjustResize" />
-        <receiver
-            android:name="ai.antigem.data.vscreen.VScreenStopReceiver"
-            android:exported="false" />
-
-        <activity
-            android:name=".InterceptorActivity"
-            android:exported="false"
-            android:label="@string/interceptor_name"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:launchMode="singleTask"
-            android:taskAffinity="${applicationId}.interceptor"
-            android:theme="@style/Theme.Gemini"
-            android:supportsPictureInPicture="true"
-            android:resizeableActivity="true"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
-            android:windowSoftInputMode="stateHidden|adjustResize" />
-
-        <!-- Network Interceptor Quick Settings tile: start / stop a capture (enabled only while the feature is on) -->
-        <service
-            android:name=".data.netcap.NetcapTileService"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_capture"
-            android:label="@string/interceptor_name"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
         <!-- The breakpoint notification's Continue / Drop -->
-        <receiver
-            android:name=".data.netcap.NetcapPausedReceiver"
-            android:exported="false" />
-
         <!-- Approve / Deny / Reply on the "a chat needs you" and "chat finished" notifications -->
         <receiver
             android:name=".data.attention.AttentionActionReceiver"
             android:exported="false" />
 
         <!-- Its home-screen icon (off by default: Settings > Network Interceptor) -->
-        <activity-alias
-            android:name=".InterceptorAlias"
-            android:targetActivity=".InterceptorActivity"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:label="@string/interceptor_name"
-            android:theme="@style/Theme.Gemini"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter android:priority="1">
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity
-            android:name=".ui.bubble.FloatingChatActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AntiGem.FloatingTranslucent"
-            android:windowSoftInputMode="stateHidden|adjustResize"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:autoRemoveFromRecents="true"
-            android:launchMode="singleInstance"
-            android:taskAffinity=""
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize" />
-
-        <!-- Termux Open Activity (termux-open / termux-open-url / xdg-open activity intent targets) -->
-        <activity
-            android:name="ai.antigem.app.TermuxOpenActivity"
-            android:exported="true"
-            android:permission="${applicationId}.permission.RUN_COMMAND"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="${applicationId}.app.TermuxUrlOpenActivity" />
-                <action android:name="${applicationId}.app.TermuxOpenActivity" />
-                <action android:name="android.intent.action.VIEW" />
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
         <!-- Termux System Receiver (termux-setup-storage, reload_style) -->
         <receiver
             android:name="ai.antigem.app.TermuxSystemReceiver"
@@ -368,19 +265,6 @@
         </service>
 
         <!-- Android Automation (android_automation_mcp): screen reading, gestures and screenshots -->
-        <service
-            android:name="ai.antigem.data.automation.AutomationAccessibilityService"
-            android:label="@string/accessibility_service_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/automation_accessibility_service" />
-        </service>
-
         <!-- Jarvis hands-free mode: keeps the microphone available while it listens for the wake phrase -->
         <service
             android:name="ai.antigem.data.jarvis.JarvisService"
@@ -392,44 +276,6 @@
             android:name="ai.antigem.data.voice.AgyVoiceCallService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
-
-        <!-- Browser & chat background media playback: keeps audio alive when minimized or screen-off -->
-        <service
-            android:name="ai.antigem.data.media.MediaPlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-
-        <!-- Network Interceptor: a VPN only for the apps the user picks; their traffic goes to the netcap engine -->
-        <service
-            android:name="ai.antigem.data.netcap.NetcapVpnService"
-            android:exported="false"
-            android:permission="android.permission.BIND_VPN_SERVICE"
-            android:foregroundServiceType="specialUse">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Network Interceptor: captures the traffic of apps the user picked, for debugging" />
-        </service>
-
-        <!-- Network Interceptor: shows Android's VPN permission dialog -->
-        <activity
-            android:name="ai.antigem.data.netcap.NetcapConsentActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <activity android:name="ai.antigem.ui.homescreen.QuickCapture" android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"
-            android:taskAffinity="${applicationId}.capture" />
-        <service android:name="ai.antigem.ui.homescreen.CaptureTile" android:exported="true"
-            android:icon="@drawable/ic_home_add_chat" android:label="Quick actions"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-
         <!-- Jarvis Quick Settings tile: tap to talk from anywhere -->
         <service
             android:name="ai.antigem.data.jarvis.JarvisTileService"
@@ -476,120 +322,12 @@
 
         <!-- Home screen: every shortcut, app-icon menu entry and widget tap opens this invisible screen with an
              antigem:// link; it hands it on and closes. Exported for Android 7 launchers; scripts need the app's key. -->
-        <activity
-            android:name="ai.antigem.data.homescreen.HomeLaunchActivity"
-            android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden" />
-
         <!-- A widget's setup screen (when it is placed, and from its settings on Android 12+) -->
-        <activity
-            android:name="ai.antigem.ui.homescreen.WidgetConfigActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:taskAffinity="${applicationId}.widgetconfig"
-            android:theme="@style/Theme.Gemini"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
         <!-- "AntiGem script" in the launcher's widgets/shortcuts list (like Termux:Widget's): pick a script of
              ~/.shortcuts, the launcher gets its signed shortcut back. Exported: launchers start it. -->
-        <activity
-            android:name="ai.antigem.ui.homescreen.ScriptShortcutActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:label="@string/shortcut_script_label"
-            android:taskAffinity="${applicationId}.scriptshortcut"
-            android:theme="@style/Theme.Gemini"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize">
-            <intent-filter>
-                <action android:name="android.intent.action.CREATE_SHORTCUT" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <!-- Scripts of ~/.shortcuts as Device controls buttons (Android 11+: power menu / Quick Settings tile).
-             Only the system UI can bind it (BIND_CONTROLS). -->
-        <service
-            android:name="ai.antigem.data.homescreen.ScriptControlsService"
-            android:exported="true"
-            android:label="@string/controls_scripts_label"
-            android:permission="android.permission.BIND_CONTROLS"
-            tools:targetApi="r">
-            <intent-filter>
-                <action android:name="android.service.controls.ControlsProviderService" />
-            </intent-filter>
-        </service>
-
         <!-- Home-screen widgets: Chats, Quick actions, One chat, Scripts -->
-        <receiver
-            android:name="ai.antigem.ui.homescreen.ChatsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_chats_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_chats_info" />
-        </receiver>
-        <receiver
-            android:name="ai.antigem.ui.homescreen.ActionsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_actions_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_actions_info" />
-        </receiver>
-        <receiver
-            android:name="ai.antigem.ui.homescreen.ScriptsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_scripts_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_scripts_info" />
-        </receiver>
-
         <!-- Holds the ADB pairing notification (code entry) while the user is in Developer options -->
-        <service
-            android:name="ai.antigem.data.adb.AdbPairingService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Wireless debugging pairing code entry" />
-        </service>
-
         <!-- Shizuku hands its binder to the app through this provider (ADB Connect → Shizuku) -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:multiprocess="false"
-            android:enabled="true"
-            android:exported="true"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <!-- Virtual screen (docs/vscreen): its helper, started through ADB or su, hands its binder in here. Shell and
-             root only (they hold INTERACT_ACROSS_USERS_FULL); the provider also checks the uid and a one-time token. -->
-        <provider
-            android:name="ai.antigem.data.vscreen.VScreenBinderProvider"
-            android:authorities="${applicationId}.vscreen"
-            android:multiprocess="false"
-            android:exported="true"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
         <provider
             android:name="ai.antigem.data.files.AntiGemFileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -621,11 +359,6 @@
             android:theme="@style/Theme.AntiGem.MiniApp"
             android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize" />
         <!-- "Get apps": the mini apps of AntiGem's GitHub catalog -->
-        <activity
-            android:name="ai.antigem.ui.miniapps.MiniAppStoreActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AntiGem.MiniApp"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize" />
         <!-- The mini app installer (like Android's for .apk): opening an .agapp from any app (WhatsApp, Telegram, Gmail,
              Files, a browser's downloads, AntiGem's file explorer) shows the install / update screen over that app -->
         <activity
@@ -772,17 +505,6 @@
         </activity>
 
         <!-- Device Admin Receiver for Accidental Uninstall Protection -->
-        <receiver
-            android:name="ai.antigem.data.admin.AntiGemDeviceAdminReceiver"
-            android:permission="android.permission.BIND_DEVICE_ADMIN"
-            android:exported="true">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/device_admin_policies" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
-    </application>
+        </application>
 
 </manifest>

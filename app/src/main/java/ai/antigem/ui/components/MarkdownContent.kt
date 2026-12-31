@@ -795,13 +795,14 @@ fun MermaidDiagramView(
     val mermaidSrc = if (ai.antigem.data.render.RenderComponent.MERMAID in renderActive)
         "${ai.antigem.data.render.RenderBundle.BASE_URL}mermaid/mermaid.min.js"
     else ai.antigem.data.render.RenderBundle.MERMAID_CDN
+    val mermaidScriptTag = if (mermaidSrc.isNotBlank()) """<script src="$mermaidSrc"></script>""" else ""
     val htmlContent = remember(safeCode, mermaidTheme, mermaidSrc) {
         """
         <!DOCTYPE html>
         <html>
         <head>
             <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.1, maximum-scale=5.0, user-scalable=yes">
-            <script src="$mermaidSrc"></script>
+            $mermaidScriptTag
             <style>
                 * { box-sizing: border-box; }
                 html, body {
@@ -996,13 +997,13 @@ fun MermaidDiagramView(
                                 settings.displayZoomControls = false
                                 webViewClient = ai.antigem.data.render.RenderBundle.webViewClient(allowNetwork = true, navigate = false)
                                 tag = htmlContent
-                                loadDataWithBaseURL("https://cdn.jsdelivr.net", htmlContent, "text/html", "UTF-8", null)
+                                loadDataWithBaseURL("https://appassets.androidplatform.net", htmlContent, "text/html", "UTF-8", null)
                             }
                         },
                         update = { webView ->
                             if (webView.tag != htmlContent) {
                                 webView.tag = htmlContent
-                                webView.loadDataWithBaseURL("https://cdn.jsdelivr.net", htmlContent, "text/html", "UTF-8", null)
+                                webView.loadDataWithBaseURL("https://appassets.androidplatform.net", htmlContent, "text/html", "UTF-8", null)
                             }
                         },
                         modifier = Modifier.fillMaxSize()
@@ -1157,7 +1158,7 @@ fun MermaidFullscreenDialog(
 
                         IconButton(
                             onClick = {
-                                webViewRef?.loadDataWithBaseURL("https://cdn.jsdelivr.net", htmlContent, "text/html", "UTF-8", null)
+                                webViewRef?.loadDataWithBaseURL("https://appassets.androidplatform.net", htmlContent, "text/html", "UTF-8", null)
                             },
                             modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
@@ -1229,7 +1230,7 @@ fun MermaidFullscreenDialog(
                                     settings.displayZoomControls = false
                                     webViewClient = ai.antigem.data.render.RenderBundle.webViewClient(allowNetwork = true, navigate = false)
                                     webViewRef = this
-                                    loadDataWithBaseURL("https://cdn.jsdelivr.net", htmlContent, "text/html", "UTF-8", null)
+                                    loadDataWithBaseURL("https://appassets.androidplatform.net", htmlContent, "text/html", "UTF-8", null)
                                 }
                             },
                             update = { webView ->
@@ -1617,69 +1618,10 @@ fun YouTubeVideoView(
             .crossfade(false)
             .build()
     }
-    val activeVideoId by remember {
-        ai.antigem.data.media.YouTubeMediaSessionManager.playbackState
-            .map { it?.takeUnless { state -> state.isBrowserMedia }?.videoId }
-            .distinctUntilChanged()
-    }.collectAsState(initial = null)
-    val isPlaying = activeVideoId == video.videoId
     val onStartPlay: () -> Unit = {
-        ai.antigem.data.media.YouTubeMediaSessionManager.getOrCreatePlayer(
-            context = context,
-            video = video
-        )
-    }
-    var customFullscreenView by remember { mutableStateOf<android.view.View?>(null) }
-    var customViewCallback by remember { mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null) }
-
-    if (customFullscreenView != null) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = {
-                try {
-                    customViewCallback?.onCustomViewHidden()
-                } catch (_: Exception) {}
-                customFullscreenView = null
-                customViewCallback = null
-            },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            val dialogView = androidx.compose.ui.platform.LocalView.current
-            DisposableEffect(dialogView) {
-                val window = (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-                    ?: (dialogView.context as? android.app.Activity)?.window
-                if (window != null) {
-                    val insetsController = androidx.core.view.WindowCompat.getInsetsController(window, dialogView)
-                    insetsController.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-                    insetsController.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                }
-                onDispose {
-                    if (window != null) {
-                        val insetsController = androidx.core.view.WindowCompat.getInsetsController(window, dialogView)
-                        insetsController.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .safeDrawingPadding(),
-                contentAlignment = Alignment.Center
-            ) {
-                AndroidView(
-                    factory = { _ ->
-                        val v = customFullscreenView!!
-                        (v.parent as? android.view.ViewGroup)?.removeView(v)
-                        v
-                    },
-                    modifier = Modifier.fillMaxSize().nativeChatContent()
-                )
-            }
-        }
+        try {
+            uriHandler.openUri(videoUrl)
+        } catch (_: Exception) {}
     }
 
     val panel = messageInk()
@@ -1735,44 +1677,21 @@ fun YouTubeVideoView(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isPlaying) {
-                        IconButton(
-                            onClick = {
-                                ai.antigem.data.media.YouTubeMediaSessionManager.release()
-                            },
-                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = L.components.markdown.closePlayer,
-                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-
-                    // Open in External App / Browser
-                    IconButton(
-                        onClick = {
-                            try {
-                                uriHandler.openUri(videoUrl)
-                            } catch (_: Exception) {}
-                        },
-                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.OpenInNew,
-                            contentDescription = L.components.markdown.openInYoutube,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                // Open in External App / Browser
+                IconButton(
+                    onClick = onStartPlay,
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.OpenInNew,
+                        contentDescription = L.components.markdown.openInYoutube,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
 
-            // 16:9 Video Player / Thumbnail Area
+            // 16:9 Thumbnail Area (opens externally to avoid embedded browser/media session bloat)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1781,96 +1700,45 @@ fun YouTubeVideoView(
                     .background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
-                if (!isPlaying) {
-                    // Thumbnail Preview
-                    AsyncImage(
-                        model = thumbnailRequest,
-                        contentDescription = video.title ?: L.components.markdown.youtubeVideoThumbnail,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(onClickLabel = L.components.markdown.playVideo) { onStartPlay() }
-                    )
+                AsyncImage(
+                    model = thumbnailRequest,
+                    contentDescription = video.title ?: L.components.markdown.youtubeVideoThumbnail,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(onClickLabel = L.components.markdown.playVideo) { onStartPlay() }
+                )
 
-                    // Soft dark gradient overlay
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.Black.copy(alpha = 0.45f)
-                                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.45f)
                                 )
                             )
-                            // touch only: for TalkBack it was an unlabeled button over the thumbnail (before the
-                            // clickable, so its semantics are cleared too)
-                            .clearAndSetSemantics { }
-                            .clickable { onStartPlay() }
-                    )
+                        )
+                        .clearAndSetSemantics { }
+                        .clickable { onStartPlay() }
+                )
 
-                    // Big Centered Play Button
-                    Surface(
-                        onClick = onStartPlay,
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFFFF0000).copy(alpha = 0.92f),
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.size(width = 62.dp, height = 42.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = L.components.markdown.playVideo,
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
+                Surface(
+                    onClick = onStartPlay,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFFFF0000).copy(alpha = 0.92f),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(width = 62.dp, height = 42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = L.components.markdown.openInYoutube,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
-                } else {
-                    DisposableEffect(video.videoId) {
-                        onDispose {
-                            ai.antigem.data.media.YouTubeMediaSessionManager.parkActivePlayer(context)
-                        }
-                    }
-
-                    AndroidView(
-                        factory = { ctx ->
-                            ai.antigem.data.media.YouTubeMediaSessionManager.getOrCreatePlayer(
-                                context = ctx,
-                                video = video,
-                                onCustomView = { view, callback ->
-                                    (view.parent as? android.view.ViewGroup)?.removeView(view)
-                                    customFullscreenView = view
-                                    customViewCallback = callback
-                                },
-                                onHideCustomView = {
-                                    try {
-                                        customViewCallback?.onCustomViewHidden()
-                                    } catch (_: Exception) {}
-                                    customFullscreenView = null
-                                    customViewCallback = null
-                                }
-                            )
-                        },
-                        update = { _ ->
-                            ai.antigem.data.media.YouTubeMediaSessionManager.updateCallbacks(
-                                onCustomView = { view, callback ->
-                                    (view.parent as? android.view.ViewGroup)?.removeView(view)
-                                    customFullscreenView = view
-                                    customViewCallback = callback
-                                },
-                                onHideCustomView = {
-                                    try {
-                                        customViewCallback?.onCustomViewHidden()
-                                    } catch (_: Exception) {}
-                                    customFullscreenView = null
-                                    customViewCallback = null
-                                }
-                            )
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
                 }
             }
         }

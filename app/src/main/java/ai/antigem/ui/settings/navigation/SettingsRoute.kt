@@ -61,7 +61,7 @@ internal sealed class SettingsRoute(val section: SettingsSection) {
             SettingsSection.DSH_PAGE -> Dsh(DshSettingsPage.SERVER)
             SettingsSection.PET_EDIT -> Pet(PetKind.GEMMY.id)
             SettingsSection.LANGUAGE_TEXTS -> LanguageTexts(LanguageManager.currentId)
-            SettingsSection.UBUNTU_CHROOT, SettingsSection.UBUNTU_SESSION, SettingsSection.UBUNTU_STORAGE, SettingsSection.UBUNTU_NETWORK, SettingsSection.UBUNTU_PACKAGES, SettingsSection.UBUNTU_BACKUP, SettingsSection.UBUNTU_MAINTENANCE -> Ubuntu(ai.antigem.data.local.chroot.ChrootManager.activePath.value, section)
+            SettingsSection.UBUNTU_CHROOT, SettingsSection.UBUNTU_SESSION, SettingsSection.UBUNTU_STORAGE, SettingsSection.UBUNTU_NETWORK, SettingsSection.UBUNTU_PACKAGES, SettingsSection.UBUNTU_BACKUP, SettingsSection.UBUNTU_MAINTENANCE -> Ubuntu(null, section)
             else -> Simple(section)
         }
 

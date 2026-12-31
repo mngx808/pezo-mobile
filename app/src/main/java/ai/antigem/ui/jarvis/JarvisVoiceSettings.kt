@@ -40,7 +40,6 @@ internal fun Delivery() {
     SettingsCardRow {
         SearchableSetting(SettingsSection.JARVIS_DELIVERY, L.common.speed, keywords = "voice rate talking fast slow", jarvis = "jarvis_voice_speed") {
             JarvisInset {
-                if (profile.provider == ai.antigem.data.audio.speech.VoiceProvider.ELEVEN) VoiceHint(L.speech.elevenSpeed)
                 SettingsSlider(L.common.speed, P.ttsRate.state.collectAsState().value.toFloat(), 0.5f..2f, 0,
                     format = { L.settings.assistants.speedValue("%.1f".format(it)) }, adjustment = .1f, numericButtons = true, onChange = { P.ttsRate.set(it) })
             }

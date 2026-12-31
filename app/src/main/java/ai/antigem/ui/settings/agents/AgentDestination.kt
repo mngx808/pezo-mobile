@@ -34,10 +34,8 @@ internal fun AgentDestination(
             AGENT_MEMORY -> AgentMemoryScreen(nav::open)
             MEMORY_LIST -> ManageMemories()
             AGENT_HISTORY -> AgentHistoryScreen()
-            EGM, EGM_SETUP, EGM_REPORTS, EGM_REVIEW, EGM_INSTRUCTIONS -> EgmScreen(section, nav::open)
-            ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL -> AgentDirectory(section, statuses, if (section == LOCAL) vm.localBackend.state.homeValue() else null, nav::open)
-            LOCAL_RUNTIME, LOCAL_MODELS, LOCAL_DEFAULTS ->
-                ai.antigem.ui.local.LocalAgentSettingsScreen(section, nav::open) { vm.localBackend.refreshModels() }
+                        ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL -> AgentDirectory(section, statuses, null, nav::open)
+            LOCAL_RUNTIME, LOCAL_MODELS, LOCAL_DEFAULTS, EGM, EGM_SETUP, EGM_REPORTS, EGM_REVIEW, EGM_INSTRUCTIONS -> Unit
             AGY_CLI -> AgentColumn {
                 AgentTarget(ai.antigem.i18n.L.common.antigravity)
                 AgyCliCard()

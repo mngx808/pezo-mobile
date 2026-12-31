@@ -7,7 +7,7 @@ import java.io.File
 /** The app and its bundled am.apk must agree on the package that owns the Android UID. */
 class ReleaseConfig(project: Project) {
     companion object {
-        const val STABLE_APP_ID = "ai.antigem"
+        const val STABLE_APP_ID = "ai.pezodev"
     }
 
     val versionFile = project.rootProject.file("version.json")
@@ -29,12 +29,7 @@ class ReleaseConfig(project: Project) {
     }
 
     fun appId(buildType: String): String {
-        val id = idOverride ?: when {
-            // The x86_64 debug rootfs is still prepared with stable package paths.
-            buildType == "debug" -> if (isX86) STABLE_APP_ID else "ai.antidev"
-            isAlpha -> "ai.antialp"
-            else -> STABLE_APP_ID
-        }
+        val id = idOverride ?: STABLE_APP_ID
         require(id.length == "com.termux".length && id.matches(Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+"""))) {
             "-PappId must be a 10-byte ASCII Android package ID for Termux relocation, got '$id'"
         }
@@ -42,10 +37,10 @@ class ReleaseConfig(project: Project) {
     }
 
     fun appName(buildType: String): String = nameOverride ?: when {
-        buildType == "debug" -> "AntiGem Dev"
-        isAlpha -> "Alpha"
-        isBeta -> "AntiGem Beta"
-        else -> "AntiGem"
+        buildType == "debug" -> "Pezo Dev"
+        isAlpha -> "Pezo Alpha"
+        isBeta -> "Pezo Beta"
+        else -> "Pezo"
     }
 }
 

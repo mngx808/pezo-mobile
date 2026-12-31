@@ -1,7 +1,7 @@
 package ai.antigem.ui.components.pet
 
 import ai.antigem.MainActivity
-import ai.antigem.data.homescreen.HomeLinks
+import ai.antigem.data.navigation.PezoLinks
 import ai.antigem.data.jarvis.JarvisLauncher
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.service.BackgroundRecovery
@@ -540,14 +540,14 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
         val a = app ?: return
         val vm = chat.value
         val intent = when {
-            float -> Intent(a, ai.antigem.ui.bubble.FloatingChatActivity::class.java).apply {
+            float -> Intent(a, MainActivity::class.java).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
                 )
-                best?.let { data = HomeLinks.uri(HomeLinks.Target.Chat(it.second, it.first)) }
+                best?.let { data = PezoLinks.uri(PezoLinks.Target.Chat(it.second, it.first)) }
             }
-            vm == null -> best?.let { HomeLinks.intent(a, HomeLinks.Target.Chat(it.second, it.first)) }
+            vm == null -> best?.let { PezoLinks.intent(a, PezoLinks.Target.Chat(it.second, it.first)) }
                 ?: Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             else -> {
                 best?.let {

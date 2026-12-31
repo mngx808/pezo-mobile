@@ -3,8 +3,7 @@ package ai.antigem.data.attention
 import ai.antigem.R
 import ai.antigem.data.attention.AttentionHub.ChatState
 import ai.antigem.data.attention.AttentionHub.Item
-import ai.antigem.data.homescreen.HomeIcons
-import ai.antigem.data.homescreen.HomeLinks
+import ai.antigem.data.navigation.PezoLinks
 import ai.antigem.data.jarvis.JarvisController
 import ai.antigem.data.jarvis.JarvisManagers
 import ai.antigem.data.jarvis.JarvisPreferences
@@ -471,7 +470,7 @@ object AgentNotifier {
             .setSmallIcon(R.drawable.ic_notif_attention)
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText(HomeIcons.agentLabel(c.agent))
+            .setSubText(PezoLinks.agentLabel(c.agent))
             .setStyle(NotificationCompat.BigTextStyle().bigText(big))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -506,7 +505,7 @@ object AgentNotifier {
         val failed = c.state == AttentionHub.FAILED
         val text = endedText(c)
         val sub = listOfNotNull(
-            HomeIcons.agentLabel(c.agent),
+            PezoLinks.agentLabel(c.agent),
             duration(c)?.takeIf { !failed && c.final.isNotBlank() }?.let { L.attention.notifier.finishedInValue(it) }
         ).joinToString(" · ")
         val b = NotificationCompat.Builder(app, channel)
@@ -557,7 +556,7 @@ object AgentNotifier {
     private fun openIntent(chatId: String, agent: ai.antigem.domain.model.AgentKind): PendingIntent =
         PendingIntent.getActivity(
             app, ("open|$chatId").hashCode(),
-            HomeLinks.intent(app, HomeLinks.Target.Chat(agent, chatId)),
+            PezoLinks.intent(app, PezoLinks.Target.Chat(agent, chatId)),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

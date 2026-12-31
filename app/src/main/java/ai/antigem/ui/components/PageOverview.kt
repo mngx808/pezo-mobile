@@ -11,7 +11,6 @@ import ai.antigem.domain.model.Conversation
 import ai.antigem.theme.AppColors
 import ai.antigem.theme.LocalChatScheme
 import ai.antigem.theme.ModernUi
-import ai.antigem.ui.browser.BrowserSessionManager
 import android.app.Activity
 import android.graphics.Bitmap
 import android.os.Build
@@ -895,16 +894,6 @@ private fun pageStatus(
             }
         )
     }
-    "browser" -> {
-        val manager = BrowserSessionManager.instance
-        val tab = manager.getActiveTab()
-        val name = tab?.title?.takeIf { it.isNotBlank() && it != "New Tab" }
-            ?: tab?.url?.takeIf { it.isNotBlank() }?.substringAfter("://")?.substringBefore('/')
-        val count = manager.tabs.size
-        PageStatus(
-            listOfNotNull(name, if (count > 1) L.components.pageOverview.countTabs(count) else null).joinToString(" · ").ifEmpty { L.common.newTab }
-        )
-    }
     "notes" -> {
         val notes by NotesRepository.notes.collectAsState()
         PageStatus(
@@ -953,13 +942,6 @@ private fun pageStatus(
                 ai.antigem.data.privatespace.SpaceStatus.LOCKED -> L.privateSpace.overview.locked
                 ai.antigem.data.privatespace.SpaceStatus.NOT_SET_UP -> L.privateSpace.overview.notSetUp
             }
-        )
-    }
-    "network" -> {
-        val st by ai.antigem.data.netcap.NetcapManager.state.collectAsState()
-        PageStatus(
-            if (st.capturing) L.netcap.ui.overviewCapturing(st.flows) else L.netcap.screen.notCapturing,
-            live = st.capturing
         )
     }
     else -> PageStatus("")

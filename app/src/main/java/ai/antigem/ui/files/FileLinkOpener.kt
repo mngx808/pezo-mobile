@@ -122,7 +122,7 @@ class FileLinkOpener internal constructor(private val context: Context, private 
                     val uri = try { uriOf(f) } finally { busy = null }
                     uri.onSuccess {
                         if (FileKinds.of(f.name) == FileKind.AUDIO) ai.antigem.data.audio.AudioPlayback.open(context, it, f.name)
-                        else ai.antigem.ui.reader.PdfActivity.open(context, it, f.name)
+                        else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(it, "application/pdf").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                     }
                         .onFailure { toast(it.message ?: L.capture.previewFailed) }
                 }

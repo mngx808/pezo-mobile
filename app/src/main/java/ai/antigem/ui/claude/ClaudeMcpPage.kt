@@ -126,21 +126,11 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
     fun local(name: String, path: String) =
         ClaudeMcpAddRequest(name = name, transport = "http", url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = deviceHeaders)
     // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
-    val netcapOn by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
-    ai.antigem.ui.settings.search.searchDependency(!netcapOn, "common.quickPresets", L.common.quickPresets) { it == "netcap.preset.title" }
     val presets = listOfNotNull(
-        ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.pluginDeveloper, page = "MCP"),
-            L.common.pluginDeveloper, L.claude.settings.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
         ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.miniAppDeveloper, page = "MCP"),
             L.common.miniAppDeveloper, L.claude.settings.buildTestSignMiniApps, Icons.Outlined.Apps, local(bridge.MINI_APP_DEVELOPER_MCP_NAME, "/mini_app_developer")),
-        ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.browser, page = "MCP"),
-            L.common.browser, L.common.controlTheInAppBrowser, Icons.Outlined.Language, local("browser_mcp", "/browser")),
         ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.terminal, page = "MCP"),
             L.common.terminal, L.claude.settings.runCommandsInTheTerminal, Icons.Outlined.Terminal, local("terminal_mcp", "/terminal")),
-        ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.claude.settings.android, page = "MCP"),
-            L.claude.settings.android, L.claude.settings.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-        ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.netcap.preset.title, page = "MCP"),
-            L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, local(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
         ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.notesToDos, page = "MCP"),
             L.common.notesToDos, L.claude.settings.readEditYourNotes, Icons.Outlined.EditNote, local(bridge.NOTES_MCP_NAME, "/notes")),
         ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.jarvis, page = "MCP"),
@@ -155,43 +145,11 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
             L.common.stitch, L.claude.settings.googleStitchUiDesignApiKey, Icons.Outlined.Palette,
             ClaudeMcpAddRequest(name = "stitch", transport = "http", url = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to "")))
     )
-    var chooseWebViewExtension by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var showReaDialog by ai.antigem.ui.settings.rememberReaEditor()
     // REA servers: stdio servers running the rea-mcp launcher (name → env)
-    val reaServers = servers.mapNotNull { srv ->
-        val config = srv.config ?: return@mapNotNull null
-        val command = (config["command"] as? JsonPrimitive)?.content
-        if (!ai.antigem.data.rea.ReaManager.isReaCommand(command)) return@mapNotNull null
-        srv.name to (config["env"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
-    }.toMap()
-    if (showReaDialog && requestedServers && !loading && listError == null) ai.antigem.ui.settings.ReaServerDialog(
-        agent = L.common.claudeCode,
-        existing = reaServers,
-        takenNames = servers.map { it.name }.toSet(),
-        canReplace = false,
-        onDismiss = { showReaDialog = false },
-        onSave = { name, env ->
-            session.addMcp(ClaudeMcpAddRequest(name = name, transport = "stdio", command = ai.antigem.data.rea.ReaManager.LAUNCHER, env = env), cwd)
-            showReaDialog = false
-        },
-        onOpenRea = onOpenRea,
-        onOpenGroups = onOpenReaGroups
-    )
-    val extensionManager = remember { ai.antigem.ui.browser.BrowserExtensionManager.instance }
-    if (chooseWebViewExtension) ai.antigem.ui.settings.WebViewExtensionMcpPicker(onDismiss = { chooseWebViewExtension = false }) { extension ->
-        addDraft = ClaudeMcpAddRequest(
-            name = extensionManager.mcpServerName(extension.id), transport = "http",
-            url = extensionManager.mcpUrl(extension.id), headers = deviceHeaders
-        )
-        chooseWebViewExtension = false
-    }
+    
     val tiles = listOf(
-        ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.customPluginMcp, page = "MCP"),
-            L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, null),
     ) + presets +
         // REA runs in the terminal's proot-distro Ubuntu; its tile picks the tool groups
-        ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.settings.extensions.rea, page = "MCP"),
-            L.settings.extensions.rea, L.claude.settings.reverseEngineeringApkNative, Icons.Outlined.BugReport, null) +
         ClaudeMcpPreset(Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.claude.settings.customServer, page = "MCP")
             .searchTarget(SettingsSection.CLAUDE_PAGE, L.settings.environment.pick, page = "MCP")
             .searchTarget(SettingsSection.CLAUDE_PAGE, L.settings.environment.bearer, page = "MCP")
@@ -204,7 +162,7 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
             val req = p.request
             val isRea = p.icon == Icons.Outlined.BugReport && req == null
             // The plugin developer may already be added under its old name
-            val added = if (isRea) reaServers.isNotEmpty()
+            val added = if (false) false
                 else req != null && servers.any { it.name == req.name || (bridge.isDeveloperMcpName(req.name) && bridge.isDeveloperMcpName(it.name)) }
             val busy = req != null && req.name in ops
             ai.antigem.ui.settings.McpPresetCell(
@@ -219,9 +177,9 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
             ) {
                 when {
                     req != null -> addDraft = req
-                    isRea -> showReaDialog = true
+                    isRea -> Unit
                     p.icon == Icons.Outlined.Add -> addDraft = ClaudeMcpAddRequest(name = "")
-                    else -> chooseWebViewExtension = true
+                    else -> Unit
                 }
             }
         }

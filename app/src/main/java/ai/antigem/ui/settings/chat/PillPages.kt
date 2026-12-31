@@ -80,7 +80,7 @@ internal fun FloatingPillsSubScreen(
     val mode = rememberPageOverviewMode(prefs)
     val isEdgeHandle = rememberFloatingSwitcherStyle(prefs).equals("RIGHT_EDGE", ignoreCase = true)
 
-    val netcapOn = section != PILL_POSITION && ai.antigem.data.netcap.NetcapFeature.active.homeValue()
+    val netcapOn = false
     ai.antigem.ui.settings.search.searchDependency(section == PILL_PAGES && !netcapOn,
         "settings.dialog.customizeIconsOrder", L.settings.dialog.customizeIconsOrder) { it == "netcap.ui.switcherLabel" }
     val visible = floatingSwitcherItems.filter { it != "network" || netcapOn }

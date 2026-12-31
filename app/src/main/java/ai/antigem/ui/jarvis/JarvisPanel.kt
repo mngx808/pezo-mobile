@@ -138,10 +138,6 @@ fun JarvisPanel(onTalk: () -> Unit, onNoticeAction: (String) -> Unit, floating: 
 
             // ---- the switches the user pinned (edit them in quick settings)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                JarvisQuickChip(L.capture.quickActions, L.capture.orbActions, false) {
-                    close()
-                    captureContext.startActivity(ai.antigem.ui.homescreen.QuickCapture.intent(captureContext))
-                }
                 pins.forEach { QuickSwitchChip(it) }
                 JarvisQuickChip(L.common.more, L.jarvis.panel.settings, false) { JarvisController.quickSettingsOpen.value = true }
             }

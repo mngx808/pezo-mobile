@@ -9,10 +9,7 @@ import ai.antigem.ui.settings.SettingsSection.*
 @Composable
 internal fun ExtensionDestination(vm: ChatViewModel, nav: SettingsNavigation, section: SettingsSection) {
     when (section) {
-        WEBVIEW_EXTENSIONS, PLUGIN_REPOSITORIES -> WebViewExtensionsScreen(section, nav::open) {
-            if (ai.antigem.domain.model.AgentKind.AGY in vm.enabledAgents.value) vm.refreshMcpServers()
-        }
-        PLUGIN_AUTHORS -> PluginAuthors()
+        WEBVIEW_EXTENSIONS, PLUGIN_REPOSITORIES, PLUGIN_AUTHORS -> Unit
         SLASH_COMMANDS -> CustomSlashCommandsScreen()
         MCP -> AntigravityServers(vm, nav)
         AGY_MCP_CATALOG -> CascadeMcpCatalog(vm)

@@ -2,7 +2,6 @@
 // 2026-12-15, GPL-3.0. AntiGem keeps project, status, shortcuts and nested chats.
 package ai.antigem.ui.chat
 
-import ai.antigem.data.homescreen.HomeShortcuts
 import ai.antigem.data.local.LocalServerManager
 import ai.antigem.data.run.RunManager
 import ai.antigem.data.run.RunStatus
@@ -267,8 +266,7 @@ private fun ChatTitle(title: String, pinTarget: Conversation?) {
         ) {
             ChatMenuRow(L.common.addToHomeScreen, Icons.Outlined.AppShortcut) {
                 open = false
-                HomeShortcuts.pinChat(context, pinTarget.id, pinTarget.agent, title)
-            }
+                            }
         }
     }
 }

@@ -94,7 +94,6 @@ import ai.antigem.theme.GeminiBlue
 import ai.antigem.data.ide.RunConfigManager
 import ai.antigem.data.ide.RunConfiguration
 import ai.antigem.data.local.LocalTerminalManager
-import ai.antigem.ui.browser.BrowserSessionManager
 import ai.antigem.i18n.L
 import ai.antigem.ui.components.mergedIntoRow
 import androidx.compose.ui.semantics.Role

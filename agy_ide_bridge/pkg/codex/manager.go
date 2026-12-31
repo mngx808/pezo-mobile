@@ -195,10 +195,6 @@ type Manager struct {
 	threadProv   map[string]string // thread id → custom provider id it runs on ("" = Codex's own provider)
 	// DescribeModels (set by main) fills in what a custom endpoint's model list leaves out, from the models.dev catalog.
 	DescribeModels func(ctx context.Context, entries []map[string]interface{}) []ModelCaps
-
-	// realtime voice subscribers (voice.go)
-	realtimeMu   sync.Mutex
-	realtimeSubs map[string]map[chan realtimeEvent]struct{}
 }
 
 func NewManager(homeDir, workspaceDir, binPath string) *Manager {
@@ -807,13 +803,6 @@ func (m *Manager) onNotification(p *process, msg wireMessage, line []byte) {
 	}
 	if !m.sideThreads[tid] {
 		m.attnNotificationLocked(msg.Method, tid, msg.Params, key)
-	}
-	if strings.HasPrefix(msg.Method, "thread/realtime/") {
-		m.dispatchRealtime(tid, msg.Method, msg.Params)
-		// high-volume / signaling-only frames are consumed directly by voice.go and should not evict chat history
-		if msg.Method == "thread/realtime/outputAudio/delta" || msg.Method == "thread/realtime/sdp" {
-			return
-		}
 	}
 	m.appendLocked(line, key)
 }

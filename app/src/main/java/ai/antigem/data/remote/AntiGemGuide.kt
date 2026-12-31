@@ -48,7 +48,7 @@ internal object AntiGemGuide {
     private val cache = ProcessCache()
 
     private fun files(context: Context): Map<String, String> = cache.files {
-        val analytics = ai.antigem.data.analytics.AndroidAnalytics.available(context)
+        val analytics = false
         listOf("references/app.md", "references/settings.md", "SKILL.md").associateWith { name ->
             val text = context.assets.open("$ROOT/$name").bufferedReader().use { it.readText() }
             // APKs can be signed again after the English guide was generated.

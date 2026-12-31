@@ -409,7 +409,7 @@ fun DshBrowserDialog(backend: DshChatBackend, sessionId: String?, onDismiss: () 
                 l != null && l.success && l.url.isNotBlank() -> Column(horizontalAlignment = Alignment.End) {
                     Button(
                         onClick = {
-                            ai.antigem.ui.browser.BrowserSessionManager.instance.openUrl(l.url, newTab = true)
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(l.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             ai.antigem.ui.chat.ChatViewModelHolder.peek()?.requestViewMode("BROWSER")
                             onDismiss()
                         },

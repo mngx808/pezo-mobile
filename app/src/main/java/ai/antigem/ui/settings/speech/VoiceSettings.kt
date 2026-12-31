@@ -38,10 +38,7 @@ internal fun ReadAloudSettings() {
 
 internal val VoiceProvider.title: String get() = when (this) {
     VoiceProvider.DEVICE -> L.jarvis.settings.thisDevice
-    VoiceProvider.GOOGLE -> L.jarvis.settings.googleCloud
     VoiceProvider.OPENAI -> L.settings.targets.openAi
-    VoiceProvider.FISH -> L.speech.fish
-    VoiceProvider.ELEVEN -> L.speech.eleven
     VoiceProvider.CUSTOM -> L.speech.custom
 }
 
@@ -72,16 +69,12 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
     val pitch = if (chat) p.pitch else Jarvis.ttsPitch.state.collectAsState().value
     fun edit(change: (VoiceProfile) -> VoiceProfile) = store.edit(provider, change)
     searchDependency(provider == VoiceProvider.DEVICE, "common.voice", L.common.voice) { it == "speech.browse" }
-    searchDependency(provider == VoiceProvider.ELEVEN && !p.hasLanguage, "speech.model", L.speech.model) {
-        it == "common.language"
-    }
     searchDependency(true, "settings.targets.voiceEngine", L.settings.targets.voiceEngine) {
         when (it) {
-            "common.apiKey", "speech.model" -> !p.online || (it == "speech.model" && provider == VoiceProvider.GOOGLE)
+            "common.apiKey", "speech.model" -> !p.online
             "common.language" -> provider == VoiceProvider.OPENAI
             "speech.bitrate" -> !p.hasBitrate
             "speech.browse" -> custom
-            "speech.mine" -> provider != VoiceProvider.FISH
             "settings.targets.voiceUrl" -> provider != VoiceProvider.OPENAI
             "speech.endpoint", "speech.header", "speech.bearer", "speech.body", "speech.path" -> !custom
             "jarvis.settings.pitch" -> !p.hasPitch
@@ -98,9 +91,9 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
             }
         }
         if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.settings.targets.voiceEngine,
-            keywords = "speech text to speech tts android fish audio elevenlabs openai google custom", content = choice)
+            keywords = "speech text to speech tts android openai custom", content = choice)
         else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.settings.targets.voiceEngine,
-            keywords = "text to speech tts android fish audio elevenlabs openai google custom",
+            keywords = "text to speech tts android openai custom",
             jarvis = "jarvis_voice_engine", content = choice)
         if (p.online) VoiceInset {
             VoiceHint(if (chat) L.speech.chatDisclosure else L.speech.jarvisDisclosure)
@@ -145,38 +138,23 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
         SettingsCardRow {
             if (provider.models.isNotEmpty() || custom) {
                 VoiceModel(store, p, chat)
-                if (provider == VoiceProvider.ELEVEN && !p.hasLanguage) VoiceInset { VoiceHint(L.speech.elevenAuto) }
-                SettingsRule()
-            }
-            if (provider == VoiceProvider.FISH) {
-                val mine: @Composable () -> Unit = {
-                    SettingsSwitch(L.speech.mine, p.workspaceOnly, { on -> edit { it.copy(workspaceOnly = on) } })
-                }
-                if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.speech.mine, keywords = "fish private voices", content = mine)
-                else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.mine, keywords = "fish private voices", content = mine)
                 SettingsRule()
             }
             VoiceSelection(store, p, chat)
             if (p.hasLanguage) {
                 SettingsRule()
                 LanguageSelection(store, p, chat)
-                if (provider == VoiceProvider.FISH) VoiceInset { VoiceHint(L.speech.normalization) }
             }
             if (p.hasBitrate) {
                 SettingsRule()
                 val bitrate: @Composable () -> Unit = {
-                    val values = when (provider) {
-                        VoiceProvider.FISH -> listOf(64, 128, 192)
-                        VoiceProvider.ELEVEN -> listOf(32, 64, 96, 128, 192)
-                        else -> listOf(32, 48, 64, 96, 128, 160, 192, 256, 320)
-                    }
+                    val values = listOf(32, 48, 64, 96, 128, 160, 192, 256, 320)
                     SettingsChoice(L.speech.bitrate, p.bitrate, values.map { it to L.speech.kbps(it.toString()) }) { rate ->
                         edit { it.copy(bitrate = rate) }
                     }
                 }
                 if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.speech.bitrate, keywords = "mp3 quality kbps", content = bitrate)
                 else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.bitrate, keywords = "mp3 quality kbps", content = bitrate)
-                if (provider == VoiceProvider.ELEVEN && p.bitrate == 192) VoiceInset { VoiceHint(L.speech.creator) }
             }
         }
         if (custom) CustomRequest(store, p, chat)

@@ -4,7 +4,7 @@ import ai.antigem.i18n.L
 import ai.antigem.data.agent.agy.AgyAccessTarget
 import ai.antigem.data.daemon.IdeDaemonManager
 import ai.antigem.data.files.IncomingItem
-import ai.antigem.data.homescreen.*
+import ai.antigem.data.navigation.PezoLinks
 import ai.antigem.data.remote.HostFileUri
 import ai.antigem.domain.model.*
 import android.content.Context
@@ -41,9 +41,15 @@ internal object ChatPresets {
         editor.apply()
     }
     fun pin(context: Context, preset: ChatPreset) {
-        HomeShortcuts.pin(context, ShortcutInfoCompat.Builder(context, "preset:${preset.id}")
-            .setShortLabel(preset.name).setIcon(HomeIcons.action(context, HomeAction.NEW_CHAT))
-            .setIntent(HomeLinks.intent(context, HomeLinks.Target.Quick("preset", preset.id))).build())
+        androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(
+            context,
+            ShortcutInfoCompat.Builder(context, "preset:${preset.id}")
+                .setShortLabel(preset.name)
+                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(context, ai.antigem.R.mipmap.ic_launcher))
+                .setIntent(PezoLinks.intent(context, PezoLinks.Target.Quick("preset", preset.id)))
+                .build(),
+            null
+        )
     }
 }
 
@@ -115,7 +121,7 @@ internal fun PresetHost(vm: ChatViewModel, onOpen: () -> Unit) {
                     }
                     if (edit != null) {
                         item {
-                            Text("${HomeIcons.agentLabel(edit.agent)} · ${edit.hostName}")
+                            Text("${PezoLinks.agentLabel(edit.agent)} · ${edit.hostName}")
                             Text(edit.project ?: L.capture.currentProject, style = MaterialTheme.typography.bodySmall)
                             OutlinedTextField(edit.name, { editing = edit.copy(name = it.take(48)) }, label = { Text(L.capture.name) }, singleLine = true)
                             OutlinedTextField(edit.instructions, { editing = edit.copy(instructions = it.take(12000)) }, label = { Text(L.capture.instructions) }, minLines = 3, maxLines = 8)
@@ -133,7 +139,7 @@ internal fun PresetHost(vm: ChatViewModel, onOpen: () -> Unit) {
                         }
                     } else if (preset != null) {
                         item {
-                            Text("${HomeIcons.agentLabel(preset.agent)} · ${preset.model.ifBlank { L.capture.currentModel }}")
+                            Text("${PezoLinks.agentLabel(preset.agent)} · ${preset.model.ifBlank { L.capture.currentModel }}")
                             Text("${preset.hostName} · ${preset.project ?: L.capture.currentProject}")
                             if (preset.permissionMode.isNotBlank()) Text(L.capture.requiredMode(preset.permissionMode), style = MaterialTheme.typography.bodySmall)
                             Text(preset.compose(request.text))
@@ -185,7 +191,7 @@ internal fun PresetHost(vm: ChatViewModel, onOpen: () -> Unit) {
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                     Text(p.name, style = MaterialTheme.typography.titleMedium)
-                                    Text("${HomeIcons.agentLabel(p.agent)} · ${p.hostName}", style = MaterialTheme.typography.bodySmall)
+                                    Text("${PezoLinks.agentLabel(p.agent)} · ${p.hostName}", style = MaterialTheme.typography.bodySmall)
                                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                                         TextButton({ chosen = p; error = "" }) { Text(L.capture.usePresetAction) }
                                         TextButton({ editing = p }) { Text(L.common.edit) }

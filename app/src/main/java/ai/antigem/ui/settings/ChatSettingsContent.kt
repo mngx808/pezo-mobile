@@ -4,7 +4,6 @@ import ai.antigem.data.daemon.IdeDaemonManager
 import ai.antigem.data.debug.DeveloperOptions
 import ai.antigem.data.jarvis.JarvisPreferences
 import ai.antigem.data.local.LocalServerManager
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.i18n.L
 import ai.antigem.theme.AppFontScale
@@ -63,7 +62,7 @@ internal fun ChatSettingsContent(
     val installed = localInstalled ?: if (LocalSettingsReady.current)
         vm.isLocalToolsInstalled.collectAsState(initial = null).value else null
     val access = SettingsAvailability(
-        analyticsAvailable = remember(context) { ai.antigem.data.analytics.AndroidAnalytics.available(context) },
+        analyticsAvailable = false,
         pcActive = pc.enabled.homeValue() && activePc != null && pc.pcs.homeValue().any { it.id == activePc },
         agents = vm.enabledAgents.homeValue(),
         developer = DeveloperOptions.enabled,
@@ -96,13 +95,9 @@ internal fun ChatSettingsContent(
         val plugins = { nav.open(WEBVIEW_EXTENSIONS) }
         SettingsDestination(route, vm.authPreferences, access.remote, reaPresetVisit == visit.id, agentStatuses, nav::openPrerequisite) { destination, chroot ->
             when (destination) {
-                TERMUX_ONLY -> if (section == BACKUPS && access.allows(UBUNTU_BACKUP)) {
-                    UbuntuBackupLink { nav.open(UBUNTU_BACKUP) }
-                } else ai.antigem.ui.settings.chroot.TermuxOnlyNotice(
-                    section.title, note = if (section == BACKUPS) L.settings.dialog.theUbuntuChrootHasItsOwn else null
-                ) { nav.open(SERVERS) }
+                TERMUX_ONLY -> Unit
                 MAIN -> SettingsHome(access, nav::open)
-                ANALYTICS -> PrivacyAnalyticsPage()
+                ANALYTICS -> Unit
                 DATA_RECOVERY -> DataRecovery(access, nav::open)
                 AGENTS, CONNECTIONS, DEVICE_TOOLS, EXTENSIONS, AGENT_TOOLS,
                 CHAT_NAVIGATION, HOME_SCREEN, FLOATING_PILLS ->
@@ -164,14 +159,7 @@ internal fun ChatSettingsContent(
                 APP_RESET -> ai.antigem.ui.settings.connections.ResetPage()
                 SERVERS, SERVER_ADDRESSES, SERVER_SSH, SERVER_CONTROL, SERVER_FORWARDS, SERVER_SECURITY, SERVER_PATHS ->
                     ai.antigem.ui.settings.connections.ServerPage(vm, nav, visit, onInstallLocalTools)
-                UBUNTU_CHROOT, UBUNTU_SESSION, UBUNTU_STORAGE, UBUNTU_NETWORK, UBUNTU_PACKAGES, UBUNTU_BACKUP, UBUNTU_MAINTENANCE -> ai.antigem.ui.settings.chroot.ChrootManageScreen(
-                    section = section,
-                    open = { page, path -> nav.open(SettingsRoute.Ubuntu(path, page)) },
-                    link = nav::open,
-                    path = (route as SettingsRoute.Ubuntu).path,
-                    onOpenTerminal = onOpenTerminal,
-                    onDeleted = { if (nav.visit.id == visit.id) nav.open(SERVERS) }
-                )
+                UBUNTU_CHROOT, UBUNTU_SESSION, UBUNTU_STORAGE, UBUNTU_NETWORK, UBUNTU_PACKAGES, UBUNTU_BACKUP, UBUNTU_MAINTENANCE -> Unit
                 CONNECT_PC -> ai.antigem.ui.pc.ConnectPcScreen(onTerminal = onOpenTerminal)
                 WEBVIEW_EXTENSIONS, PLUGIN_REPOSITORIES, PLUGIN_AUTHORS, SLASH_COMMANDS,
                 MCP, AGY_MCP_CATALOG, SKILLS_PLUGINS, AGY_PLUGINS -> ExtensionDestination(vm, nav, section)
@@ -184,13 +172,13 @@ internal fun ChatSettingsContent(
                 TERMINAL_LINUX -> LinuxIntegrations(chroot, nav::open)
                 TERMUX_SUPPORT -> TermuxSupport(nav::open)
                 TERMUX_API -> TermuxApiPage(terminal, nav::open)
-                X11_DESKTOP -> X11DesktopPage(vm.authPreferences, nav::open)
+                X11_DESKTOP -> Unit
                 BACKUPS -> when {
                     access.allows(BACKUPS) && ai.antigem.data.local.LocalEnvironmentManager.isTermuxInstalled(context) -> BackupsSubScreen({ nav.open(SERVERS) }) { LocalServerManager.stopServer() }
                     access.localInstalled == null && !access.remote && !access.pcActive -> LegacySettingsBody { androidx.compose.material3.Text(L.common.loading) }
                     else -> BackupUnavailable { nav.open(SERVERS) }
                 }
-                DATA_PROTECTION -> DataProtectionSubScreen()
+                DATA_PROTECTION -> Unit
                 DIAGNOSTICS -> DiagnosticsSubScreen(
                     isFloatingDiagnosticsEnabled = vm.isFloatingDiagnosticsEnabled.homeValue(),
                     onToggleFloatingDiagnostics = vm::setFloatingDiagnosticsEnabled,
@@ -220,7 +208,7 @@ internal fun ChatSettingsContent(
                     ai.antigem.ui.jarvis.JarvisSettingsScreen(section, agentStatuses, jarvisChecks, nav::open)
                 HOME_TERMINAL -> LegacyCardColumn { LauncherSettings(vm.authPreferences) }
                 HOME_WIDGETS, HOME_LOOK, HOME_CHATS, HOME_MENU, HOME_SCRIPTS, HOME_SECURITY ->
-                    LegacyCardColumn { ai.antigem.ui.homescreen.HomeScreenSettingsCard(section, nav::open) }
+                    Unit
                 FILE_PICKER -> LegacyCardColumn { ai.antigem.ui.files.FilePickerSettingsCard() }
                 UTILITIES -> Unit // Empty compatibility ID, excluded by SettingsAvailability.
                 GITHUB, GITHUB_ACCOUNT, GITHUB_IDENTITY, GITHUB_REPOS -> GitHubScreen(
@@ -239,35 +227,20 @@ internal fun ChatSettingsContent(
                     vm.onProjectChanged(project.path)
                     nav.done()
                 }
-                ADB_CONNECT -> AdbConnectScreen(bg, border)
-                ANDROID_AUTOMATION -> AndroidAutomationScreen(bg, border, adb) { SetupAgents(access, nav::open) }
-                NETWORK_INTERCEPTOR -> NetcapSettingsScreen(bg, border)
-                REA -> ReaScreen(bg, border, onOpenTerminalSetup = { nav.open(TERMINAL) },
-                    agentLinks = {
-                        SetupAgents(access) { target ->
-                            val from = nav.visit.id
-                            nav.open(target)
-                            if (nav.current == target && nav.visit.id > from) reaPresetVisit = nav.visit.id
-                        }
-                    }, onOpenGroups = groups, onOpenAdbConnect = adb, onOpenPlugins = plugins)
-                ANDROID_DEV -> AndroidDevScreen(bg, border, onOpenTerminalSetup = { nav.open(TERMINAL) }, onOpenAdbConnect = adb, onOpenPlugins = plugins)
-                REA_GROUPS -> ReaGroupsScreen(bg, border, onOpenRea = { nav.open(REA) },
-                    editing = (route as? SettingsRoute.ReaGroup)?.id,
-                    onOpenGroup = { nav.open(SettingsRoute.ReaGroup(it)) },
-                    onMissingGroup = { if (nav.visit.id == visit.id) nav.back() })
+                ADB_CONNECT, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV, REA_GROUPS -> Unit
                 ABOUT_HELP -> AboutHelp(access.allows(DONATE), nav::open)
                 ABOUT -> AppInformation()
                 CHANGELOG -> ChangelogScreen()
-                UPDATES -> UpdateSettingsScreen(agentsFirst = nav.caller(visit.id) == AGENTS)
+                UPDATES -> Unit
                 DEVELOPER -> DeveloperOptionsScreen(
                     onNavigate = nav::open,
                     onTurnedOff = { nav.open(MAIN) },
                     onCloseSettings = nav::done
                 )
                 DEV_LOGS -> DeveloperLogScreen()
-                DEV_RUNTIME -> DeveloperRuntimeScreen()
+                DEV_RUNTIME -> Unit
                 TROUBLESHOOT -> TroubleshootScreen(nav::open)
-                DONATE -> ai.antigem.ui.donate.DonatePage()
+                DONATE -> Unit
             }
         }
     }
@@ -289,8 +262,7 @@ private fun SettingsDestination(
         (section == TERMINAL_LINUX || section.termuxOnly)
     // Application startup initializes the runtime selection. It is already available
     // during the slide, including on a restored visit with a saved scroll offset.
-    val chroot = needsRuntime && prefs.isChrootModeSync() && ChrootManager.activePath.homeValue() != null &&
-        ChrootManager.activeInstallNow() != null
+    val chroot = false
     val target = if (section.termuxOnly && chroot) TERMUX_ONLY else section
     CompositionLocalProvider(
         LocalReaPreset provides openReaPreset,

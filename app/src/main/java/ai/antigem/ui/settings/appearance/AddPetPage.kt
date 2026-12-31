@@ -205,7 +205,7 @@ private fun MakePetWithAiDialog(onDismiss: () -> Unit, onStarted: () -> Unit) {
                     Text(L.pets.packs.aiAgent, Modifier.searchableSetting(SettingsSection.PET_ADD, L.pets.packs.aiAgent), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         agents.forEach { a ->
-                            FilterChip(selected = agent == a, onClick = { selected = a.name }, label = { Text(ai.antigem.data.homescreen.HomeIcons.agentLabel(a), fontSize = 12.sp) })
+                            FilterChip(selected = agent == a, onClick = { selected = a.name }, label = { Text(ai.antigem.data.navigation.PezoLinks.agentLabel(a), fontSize = 12.sp) })
                         }
                     }
                 }

@@ -3,7 +3,6 @@ package ai.antigem.ui.settings.terminal
 import ai.antigem.data.local.LocalEnvironmentManager
 import ai.antigem.data.local.TermuxSystemUpdate
 import ai.antigem.data.local.TermuxMirrors
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.pc.PcConnect
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.i18n.L
@@ -72,7 +71,7 @@ internal fun dueTermuxUpdatePeriod(prefs: AuthPreferences): Long? {
     val app = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val pc by PcConnect.activeId.collectAsState()
-    val path by ChrootManager.activePath.collectAsState()
+    val path: String? = null
     var due by remember(prefs, pc, path) { mutableStateOf<Long?>(null) }
     LaunchedEffect(prefs, lifecycle, pc, path) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -292,7 +291,7 @@ private fun TermuxUpdateBubble(
 internal fun TermuxUpdateAction(prefs: AuthPreferences, terminal: TerminalSettingsState, installed: Boolean?) {
     val app = LocalContext.current.applicationContext
     val installer by LocalEnvironmentManager.installerState.collectAsState()
-    val path by ChrootManager.activePath.collectAsState()
+    val path: String? = null
     val pc by PcConnect.activeId.collectAsState()
     if (!TermuxSystemUpdate.supported(prefs, installer)) return
     // Keep the last file check through navigation. The manager checks again before upgrading.

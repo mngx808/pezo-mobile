@@ -481,7 +481,7 @@ class AuthPreferences(private val context: Context) {
             MIRRORED_FLOATS.forEach { k -> (saved[k.name] as? Float)?.let { prefs[k] = it } }
             val toolsInstalled = runCatching {
                 ai.antigem.data.local.LocalEnvironmentManager.isTermuxInstalled(ctx) ||
-                    ai.antigem.data.local.chroot.ChrootManager.activeInstall(ctx) != null
+                    false
             }.getOrDefault(false)
             if (toolsInstalled) {
                 prefs[IS_LOCAL_TOOLS_INSTALLED] = true

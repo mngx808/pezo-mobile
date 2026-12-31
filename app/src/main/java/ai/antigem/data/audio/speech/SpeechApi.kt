@@ -53,8 +53,6 @@ internal object SpeechApi {
         if (key.isBlank() && profile.provider != VoiceProvider.CUSTOM) throw SpeechFailure(SpeechProblem.KEY)
         try {
             when (profile.provider) {
-                VoiceProvider.GOOGLE -> builder.header("X-Goog-Api-Key", key)
-                VoiceProvider.ELEVEN -> builder.header("xi-api-key", key)
                 VoiceProvider.CUSTOM -> if (key.isNotBlank()) {
                     val header = profile.authHeader.trim()
                     require(header.matches(Regex("[A-Za-z0-9_-]+")) &&
@@ -72,52 +70,15 @@ internal object SpeechApi {
     internal fun speechRequest(p: VoiceProfile, key: String, text: String, rate: Float, pitch: Float): Request {
         if (p.origin == null) throw SpeechFailure(SpeechProblem.URL)
         val voice = p.voice.trim()
-        val lang = p.language.trim()
         var url = p.endpoint.toHttpUrl()
         val body = when (p.provider) {
             VoiceProvider.DEVICE -> error("Device speech has no HTTP request")
-            VoiceProvider.GOOGLE -> buildJsonObject {
-                putJsonObject("input") { put("text", text) }
-                putJsonObject("voice") {
-                    put("languageCode", lang.ifBlank { "en-US" })
-                    if (voice.isNotEmpty()) put("name", voice)
-                }
-                putJsonObject("audioConfig") {
-                    put("audioEncoding", "MP3")
-                    if (rate != 1f) put("speakingRate", rate.coerceIn(.25f, 4f))
-                    if (pitch != 1f) put("pitch", (pitch - 1f) * 10f)
-                }
-            }
             VoiceProvider.OPENAI -> buildJsonObject {
                 put("model", p.modelId)
                 put("input", text)
                 put("voice", voice.ifBlank { "alloy" })
                 put("speed", rate.coerceIn(.25f, 4f))
                 put("response_format", "mp3")
-            }
-            VoiceProvider.FISH -> buildJsonObject {
-                put("text", text)
-                if (voice.isNotEmpty()) put("reference_id", voice)
-                if (lang.isNotEmpty()) put("language", lang)
-                put("format", "mp3")
-                put("mp3_bitrate", p.bitrate)
-                if (rate != 1f) putJsonObject("prosody") { put("speed", rate.coerceIn(.5f, 2f)) }
-            }
-            VoiceProvider.ELEVEN -> {
-                if (voice.isEmpty() || voice == "." || voice == "..") throw SpeechFailure(SpeechProblem.VOICE)
-                url = url.newBuilder().addPathSegment(voice)
-                    .addQueryParameter("output_format", "mp3_44100_${p.bitrate}").build()
-                buildJsonObject {
-                    put("text", text)
-                    put("model_id", p.modelId)
-                    if (p.hasLanguage && lang.isNotEmpty()) {
-                        if (!lang.matches(Regex("[a-zA-Z]{2}"))) throw SpeechFailure(SpeechProblem.LANGUAGE)
-                        put("language_code", lang.lowercase())
-                    }
-                    if (rate != 1f && p.modelId != "eleven_v4") putJsonObject("voice_settings") {
-                        put("speed", rate.coerceIn(.7f, 1.2f))
-                    }
-                }
             }
             VoiceProvider.CUSTOM -> {
                 if ("[[voice]]" in p.endpoint) {
@@ -128,10 +89,6 @@ internal object SpeechApi {
             }
         }
         val builder = request(p, key, url)
-        if (p.provider == VoiceProvider.FISH) {
-            if (!p.modelId.matches(Regex("[A-Za-z0-9._-]+"))) throw SpeechFailure(SpeechProblem.TEMPLATE)
-            builder.header("model", p.modelId)
-        }
         return builder.post(body.toString().toRequestBody(json)).build()
     }
 
@@ -169,7 +126,6 @@ internal object SpeechApi {
         withContext(Dispatchers.IO) {
             val bytes = execute(speechRequest(p, profiles.key(p), text, rate, pitch))
             val path = when (p.provider) {
-                VoiceProvider.GOOGLE -> "audioContent"
                 VoiceProvider.CUSTOM -> p.audioPath.trim()
                 else -> ""
             }
@@ -185,53 +141,7 @@ internal object SpeechApi {
         }
 
     suspend fun voices(profiles: VoiceProfiles, p: VoiceProfile, query: String, mine: Boolean, page: String?): VoicePage =
-        withContext(Dispatchers.IO) {
-            val url = when (p.provider) {
-                VoiceProvider.FISH -> "https://api.fish.audio/model".toHttpUrl().newBuilder().apply {
-                    addQueryParameter("page_size", "30")
-                    addQueryParameter("page_number", page ?: "1")
-                    if (mine) addQueryParameter("self", "true")
-                    if (query.isNotBlank()) addQueryParameter("title", query)
-                }
-                VoiceProvider.ELEVEN -> "https://api.elevenlabs.io/v2/voices".toHttpUrl().newBuilder().apply {
-                    addQueryParameter("page_size", "30")
-                    if (page != null) addQueryParameter("next_page_token", page)
-                    if (query.isNotBlank()) addQueryParameter("search", query)
-                }
-                VoiceProvider.GOOGLE -> "https://texttospeech.googleapis.com/v1/voices".toHttpUrl().newBuilder()
-                else -> error("No remote catalog")
-            }
-            val bytes = execute(request(p, profiles.key(p), url.build()).get().build())
-            parseVoices(p.provider, bytes.decodeToString(), page)
-        }
-
-    internal fun parseVoices(provider: VoiceProvider, response: String, page: String?): VoicePage {
-        val root = Json.parseToJsonElement(response).jsonObject
-        val fish = provider == VoiceProvider.FISH
-        val records = root.getValue(if (fish) "items" else "voices").jsonArray
-        fun JsonObject.str(field: String) = this[field]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val voices = records.mapNotNull { item ->
-            val row = item.jsonObject
-            val id = row.str(when (provider) {
-                VoiceProvider.FISH -> "_id"
-                VoiceProvider.ELEVEN -> "voice_id"
-                else -> "name"
-            })
-            if (id.isBlank()) return@mapNotNull null
-            val name = row.str(if (fish) "title" else "name").ifBlank { id }
-            val language = row["languageCodes"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty()
-            SpeechVoice(id, name, language)
-        }
-        val number = page?.toIntOrNull() ?: 1
-        val next = when {
-            fish && records.isNotEmpty() && number * 30 < (root.str("accessible_upper_bound").toIntOrNull()
-                ?: root.str("total").toIntOrNull() ?: 0) -> (number + 1).toString()
-            provider == VoiceProvider.ELEVEN && root.str("has_more") == "true" ->
-                root.str("next_page_token").ifBlank { null }
-            else -> null
-        }
-        return VoicePage(voices, next)
-    }
+        error("No remote catalog")
 
     private suspend fun execute(request: Request): ByteArray = suspendCancellableCoroutine { cont ->
         val call = http.newCall(request)

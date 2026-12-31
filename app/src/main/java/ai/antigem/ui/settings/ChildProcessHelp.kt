@@ -1,6 +1,5 @@
 package ai.antigem.ui.settings
 
-import ai.antigem.data.adb.AdbConnectManager
 import ai.antigem.data.power.BatteryAccess
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.connections.ConnectionCard

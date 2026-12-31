@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.antigem.data.remote.CustomSlashCommand
 import ai.antigem.data.remote.CustomSlashCommands
-import ai.antigem.ui.browser.BrowserExtensionManager
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchableSetting
 
@@ -108,8 +107,7 @@ private fun CustomSlashCommandDialog(initial: CustomSlashCommand?, onDismiss: ()
     var pluginId by rememberSaveable(initial?.name) { mutableStateOf(initial?.pluginId.orEmpty()) }
     var skill by rememberSaveable(initial?.name) { mutableStateOf(initial?.skill.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { BrowserExtensionManager.instance.loadExtensions() }
-    val plugins = BrowserExtensionManager.instance.extensions.filter { it.isEnabled || it.id == pluginId }
+        val plugins = emptyList<Any>()
     val plugin = plugins.firstOrNull { it.id == pluginId }
     val skills = plugin?.skills.orEmpty()
 

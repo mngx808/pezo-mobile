@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.antigem.data.agent.dsh.DshMcpServer
-import ai.antigem.data.rea.ReaManager
 import ai.antigem.data.remote.McpDeviceId
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.McpDeviceIdWarning
@@ -197,8 +196,6 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf<String?>(null) } // the server a save runs for
     var draft by remember { mutableStateOf<DshMcpDraft?>(null) }
-    var choosePlugin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var showReaDialog by ai.antigem.ui.settings.rememberReaEditor()
     var toRemove by remember { mutableStateOf<DshMcpServer?>(null) }
 
     suspend fun reload() {
@@ -259,23 +256,11 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
     val bridge = ai.antigem.data.remote.AndroidLocalBridgeServer
     fun local(name: String, path: String) = DshMcpDraft(name = name, url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = dshHeaderLines(deviceHeaders))
     // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
-    val netcapOn by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
-    ai.antigem.ui.settings.search.searchDependency(!netcapOn, "common.quickPresets", L.common.quickPresets) { it == "netcap.preset.title" }
     val presets = listOfNotNull(
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.customPluginMcp, page = "MCP"),
-            L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, null),
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.pluginDeveloper, page = "MCP"),
-            L.common.pluginDeveloper, L.codex.mcp.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.miniAppDeveloper, page = "MCP"),
             L.common.miniAppDeveloper, L.codex.mcp.buildTestSignMiniApps, Icons.Outlined.Apps, local(bridge.MINI_APP_DEVELOPER_MCP_NAME, "/mini_app_developer")),
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.browser, page = "MCP"),
-            L.common.browser, L.common.controlTheInAppBrowser, Icons.Outlined.Language, local("browser_mcp", "/browser")),
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.terminal, page = "MCP"),
             L.common.terminal, L.codex.mcp.runCommandsInTheTerminal, Icons.Outlined.Terminal, local("terminal_mcp", "/terminal")),
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.codex.mcp.android, page = "MCP"),
-            L.codex.mcp.android, L.codex.mcp.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.netcap.preset.title, page = "MCP"),
-            L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, local(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.notesToDos, page = "MCP"),
             L.common.notesToDos, L.codex.mcp.readEditYourNotes, Icons.Outlined.EditNote, local(bridge.NOTES_MCP_NAME, "/notes")),
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.jarvis, page = "MCP"),
@@ -290,8 +275,6 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
             L.common.stitch, L.codex.mcp.googleStitchUiDesignApiKey, Icons.Outlined.Palette,
             DshMcpDraft(name = "stitch", url = "https://stitch.googleapis.com/mcp", headers = "X-Goog-Api-Key: ")),
         // REA runs in the terminal's proot-distro Ubuntu; its tile picks the tool groups
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.settings.extensions.rea, page = "MCP"),
-            L.settings.extensions.rea, L.codex.mcp.reverseEngineeringApkNative, Icons.Outlined.BugReport, null, rea = true),
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.codex.mcp.customServer, page = "MCP")
             .searchTarget(SettingsSection.DSH_PAGE, L.settings.environment.pick, page = "MCP")
             .searchTarget(SettingsSection.DSH_PAGE, L.settings.environment.bearer, page = "MCP")
@@ -299,34 +282,6 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
             L.codex.mcp.customServer, L.codex.mcp.anyRemoteHttpOrLocalCommand, Icons.Outlined.Add, DshMcpDraft())
     )
     // REA servers: local servers running the rea-mcp launcher (name → env)
-    val reaServers = remember(servers) {
-        servers.filter { it.transport == DSH_MCP_STDIO && ReaManager.isReaCommand(it.command) }.associate { it.name to it.env }
-    }
-    if (showReaDialog && loaded && !loading) ai.antigem.ui.settings.ReaServerDialog(
-        agent = L.common.deepseekHarness,
-        existing = reaServers,
-        takenNames = servers.map { it.name }.toSet(),
-        canReplace = true,
-        onDismiss = { showReaDialog = false },
-        onSave = { name, env ->
-            showReaDialog = false
-            val old = settings.config.value?.mcp?.find { it.name == name }
-            val server = (old ?: DshMcpServer(name = name)).copy(
-                transport = DSH_MCP_STDIO, command = ReaManager.LAUNCHER, args = emptyList(), env = env, url = "", headers = emptyMap()
-            )
-            putServer(server, old?.name) { err ->
-                if (err == null) AppToastHelper.showToast(L.settings.agents.saved(name), ChatToastType.SUCCESS)
-                else AppToastHelper.showToast(L.codex.mcp.couldNotSaveMessage(err), ChatToastType.ERROR)
-            }
-        },
-        onOpenRea = onOpenRea,
-        onOpenGroups = onOpenReaGroups
-    )
-    if (choosePlugin) ai.antigem.ui.settings.WebViewExtensionMcpPicker(onDismiss = { choosePlugin = false }) { extension ->
-        val m = ai.antigem.ui.browser.BrowserExtensionManager.instance
-        draft = DshMcpDraft(name = m.mcpServerName(extension.id), url = m.mcpUrl(extension.id), headers = dshHeaderLines(deviceHeaders))
-        choosePlugin = false
-    }
 
     Column(
         Modifier.fillMaxSize().settingsScroll(rememberScrollState()).padding(16.dp),
@@ -349,7 +304,7 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
                     keywords = "add mcp server browser terminal custom local remote headers", page = "MCP")) { p ->
                 val d = p.draft
                 val name = d?.name.orEmpty()
-                val added = if (p.rea) reaServers.isNotEmpty()
+                val added = if (false) false
                     else name.isNotBlank() && servers.any { it.name == name || (bridge.isDeveloperMcpName(name) && bridge.isDeveloperMcpName(it.name)) }
                 ai.antigem.ui.settings.McpPresetCell(
                     tag = p.tag,
@@ -359,8 +314,8 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
                     enabled = loaded && busy == null && (p.rea || !added),
                 ) {
                     when {
-                        p.rea -> showReaDialog = true
-                        d == null -> choosePlugin = true
+                        p.rea -> Unit
+                        d == null -> Unit
                         else -> draft = d
                     }
                 }

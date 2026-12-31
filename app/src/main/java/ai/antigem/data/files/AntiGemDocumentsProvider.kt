@@ -1,7 +1,6 @@
 package ai.antigem.data.files
 
 import ai.antigem.data.local.LocalEnvironmentManager
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.preferences.AuthPreferences
 import android.content.ComponentName
 import android.content.Context
@@ -809,19 +808,7 @@ class AntiGemDocumentsProvider : DocumentsProvider() {
     // =================================================================== Ubuntu chroot (through its bridge)
 
     /** The chroot shown in the picker, or null when there is none or the user hid it. */
-    private fun chrootOrNull(context: Context): Chroot? {
-        // the normal build can't run the chroot's bridge, which these files come through
-        if (!ai.antigem.BuildConfig.HAS_CHROOT || !isChrootShown(context)) return null
-        val install = runCatching { ChrootManager.activeInstall(context) }.getOrNull() ?: return null
-        val sync = context.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
-        // with the chroot as the phone's runtime, a bridge address the user set on this phone is the chroot's
-        val chrootMode = sync.getString("environment_type", "TERMUX") == "UBUNTU_CHROOT"
-        val saved = sync.getString("agy_bridge_http_url", null)?.trim().orEmpty()
-        val savedIsLocal = runCatching { AuthPreferences.isLoopbackHost(java.net.URI(saved).host ?: "") }.getOrDefault(false)
-        val base = if (chrootMode && savedIsLocal) saved else AuthPreferences.DEFAULT_CHROOT_BRIDGE_HTTP_URL
-        val token = sync.getString("security_token", null).orEmpty()
-        return Chroot(chrootHome(install.user.ifBlank { "ubuntu" }), base.trimEnd('/'), token)
-    }
+    private fun chrootOrNull(context: Context): Chroot? = null
 
     private fun chroot(): Chroot =
         chrootOrNull(ctx()) ?: throw FileNotFoundException("The Ubuntu chroot is not set up in AntiGem (or hidden in its settings)")

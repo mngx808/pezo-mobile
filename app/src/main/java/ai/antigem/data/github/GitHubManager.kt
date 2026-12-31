@@ -4,8 +4,6 @@ import android.content.Context
 import android.util.Log
 import ai.antigem.data.local.LocalCommandResult
 import ai.antigem.data.local.LocalEnvironmentManager
-import ai.antigem.data.local.chroot.ChrootInstall
-import ai.antigem.data.local.chroot.ChrootSetup
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.RemoteServerManager
 import com.jcraft.jsch.ChannelExec
@@ -137,14 +135,14 @@ object GitHubManager {
     val remote: Boolean get() = AuthPreferences.currentRemoteMode
 
     /** When Ubuntu chroot is this phone's runtime (not server mode), commands run inside the chroot as its user. */
-    val chroot: Boolean get() = !remote && ChrootSetup.install() != null
+    val chroot: Boolean get() = false
 
     /** Only Termux offers one-tap `pkg install`; in chroot and server mode the user installs `gh` themselves. */
     val manualInstall: Boolean get() = remote || chroot
 
     private fun runtimeKey(): String = when {
         remote -> "remote"
-        else -> ChrootSetup.install()?.let { "chroot:${it.path}:${it.user}" } ?: "termux"
+        else -> "termux"
     }
 
     fun clearMessage() = _state.update { it.copy(message = null, isError = false) }
@@ -169,8 +167,7 @@ object GitHubManager {
         onLine: ((String) -> Unit)? = null
     ): LocalCommandResult {
         if (remote) return serverShell(command, timeoutSeconds, stdin, onLine)
-        ChrootSetup.install()?.let { return chrootShell(it, command, timeoutSeconds, stdin, onLine) }
-        // Local commands take no stdin: [stdin] goes through a private temp file instead of the command line
+                // Local commands take no stdin: [stdin] goes through a private temp file instead of the command line
         var stdinFile: File? = null
         val redirect = if (stdin != null) {
             stdinFile = File(LocalEnvironmentManager.getTmpDir(appContext), "antigem-gh-${System.nanoTime()}.in").apply {
@@ -254,34 +251,6 @@ object GitHubManager {
         } finally {
             channel.disconnect()
         }
-    }
-
-    /** Runs [command] as the Ubuntu chroot's user, with streaming output and optional stdin. */
-    private suspend fun chrootShell(
-        install: ChrootInstall,
-        command: String,
-        timeoutSeconds: Long,
-        stdin: String?,
-        onLine: ((String) -> Unit)?
-    ): LocalCommandResult {
-        val started = System.currentTimeMillis()
-        val env = ghEnv.entries.joinToString(" ") { "${it.key}=${q(it.value)}" }
-        val script = "export $env PATH=\"\$HOME/.local/bin:\$HOME/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:\$PATH\"; $command"
-        val r = ChrootSetup.asUser(
-            appContext, install, "sh -c ${q(script)}",
-            stdin = stdin?.toByteArray(Charsets.UTF_8),
-            timeoutMs = timeoutSeconds * 1000L,
-            onLine = onLine
-        )
-        val combined = buildString {
-            if (r.out.isNotEmpty()) append(r.out.joinToString("\n"))
-            if (r.err.isNotBlank()) {
-                if (isNotEmpty()) append('\n')
-                append(r.err)
-            }
-        }.trim()
-        val exit = if (r.exitCode == -2) 124 else r.exitCode
-        return LocalCommandResult(exit, combined, System.currentTimeMillis() - started)
     }
 
     private fun q(value: String) = "'" + value.replace("'", "'\\''") + "'"
@@ -611,7 +580,7 @@ object GitHubManager {
             if (line.startsWith("ANTIGEM_CLONED_PATH=")) path = line.removePrefix("ANTIGEM_CLONED_PATH=").trim()
             else if (line.isNotBlank() && !line.contains('%')) log += line
         }
-        val exit = if (remote || ai.antigem.data.local.chroot.ChrootManager.isActiveNow()) {
+        val exit = if (remote) {
             ai.antigem.data.remote.AgyBridgeService.instance.cloneRepository(url, folder.orEmpty(), onLine = sink)
         } else {
             LocalEnvironmentManager.executeScriptLive(context, "git_clone", listOfNotNull(url, folder?.takeIf { it.isNotBlank() }), sink).exitCode

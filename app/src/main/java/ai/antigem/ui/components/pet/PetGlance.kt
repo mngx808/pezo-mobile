@@ -2,7 +2,7 @@ package ai.antigem.ui.components.pet
 
 import ai.antigem.data.attention.AgentNotifier
 import ai.antigem.data.attention.AttentionHub
-import ai.antigem.data.homescreen.HomeIcons
+import ai.antigem.data.navigation.PezoLinks
 import ai.antigem.i18n.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -119,7 +119,7 @@ private fun GlanceCard(
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            Text(HomeIcons.agentLabel(c.agent), color = Muted, fontSize = 11.5.sp, maxLines = 1)
+            Text(PezoLinks.agentLabel(c.agent), color = Muted, fontSize = 11.5.sp, maxLines = 1)
         }
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,6 +1,5 @@
 package ai.antigem.ui.settings.chat
 
-import ai.antigem.data.netcap.NetcapFeature
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.preferences.BottomNavigation
 import ai.antigem.domain.model.AgentKind
@@ -204,7 +203,7 @@ internal fun HistorySampleRow(
 @Composable
 internal fun PillLayoutKey(prefs: AuthPreferences, handle: String, pages: List<String>, orientation: String) {
     val edge = rememberFloatingSwitcherStyle(prefs) == "RIGHT_EDGE"
-    val network = NetcapFeature.active.homeValue()
+    val network = false
     SettingsPreview {
         PillExample(SettingsSection.FLOATING_PILLS, handle, pages.filter { it != "network" || network }, edge, orientation, prefs)
     }
@@ -246,7 +245,7 @@ internal fun ChatLayoutKey(
 
 @Composable
 private fun NavigationStrip(navigation: BottomNavigation) {
-    val pins = navigation.visiblePins(NetcapFeature.active.homeValue())
+    val pins = navigation.visiblePins(false)
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
         val room = maxWidth - 12.dp

@@ -1,7 +1,6 @@
 package ai.antigem.ui.onboarding
 
 import ai.antigem.data.preferences.TerminalLauncherManager
-import ai.antigem.data.updater.AppUpdateInfo
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
 import ai.antigem.i18n.LanguageManager
@@ -91,7 +90,7 @@ import kotlinx.coroutines.withContext
  * phone's own language when the community has translated the app into it, and a newer app version when there is one.
  */
 @Composable
-internal fun WelcomeStep(updateInfo: AppUpdateInfo?, onOpenUpdate: () -> Unit, onOpenLanguage: () -> Unit, onNext: () -> Unit) {
+internal fun WelcomeStep(updateInfo: Any?, onOpenUpdate: () -> Unit, onOpenLanguage: () -> Unit, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { LanguageManager.refreshList() } } }
     val current = LanguageManager.languages.firstOrNull { it.id == LanguageManager.currentId }
@@ -164,20 +163,6 @@ internal fun WelcomeStep(updateInfo: AppUpdateInfo?, onOpenUpdate: () -> Unit, o
                             scope.launch { useLanguagePack(pack); switching = false }
                         }, Modifier)
                     }
-                }
-            }
-        }
-        if (updateInfo != null) {
-            SetupCard(Modifier.padding(top = 12.dp).staggerIn(3), tint = AppColors.info) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RowIcon(Icons.Outlined.SystemUpdate, AppColors.info)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(L.onboarding.steps.updateAvailable(updateInfo.versionName), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onBackground)
-                        Text(L.onboarding.steps.updateFirst, fontSize = 12.sp, color = AppColors.textSecondary)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    SetupTextButton(L.common.update, onOpenUpdate, Modifier)
                 }
             }
         }

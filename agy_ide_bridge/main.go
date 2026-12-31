@@ -29,14 +29,10 @@ import (
 	"gemini-server/pkg/cliutil"
 	"gemini-server/pkg/codex"
 	"gemini-server/pkg/config"
-	"gemini-server/pkg/devicelink"
 	"gemini-server/pkg/dsh"
 	"gemini-server/pkg/handlers"
-	"gemini-server/pkg/headless"
 	"gemini-server/pkg/hub"
-	"gemini-server/pkg/localllm"
 	"gemini-server/pkg/memory"
-	"gemini-server/pkg/nativehost"
 	"gemini-server/pkg/opencode"
 	"gemini-server/pkg/phoneenv"
 	"gemini-server/pkg/plugins"
@@ -79,24 +75,7 @@ Flags:
   --no-agy-patch            Never patch the agy binary (desktop): the hub keeps the standard x-codeium-csrf-token header
   --no-telemetry            Block AGY hub Clearcut uploads through an authenticated loopback proxy
   --agy-data-dir <name>     agy history folder under ~/.gemini (default antigravity-cli; antigravity, antigravity-ide)
-  --native-host [--socket <path>]
-                            Chrome native messaging host of the AntiGem browser extension (started by Chrome)
   -d, --dir <path>          Custom workspace directory
-  --link-console STATE KEYS PROFILE  Offline Linux enrollment console (private terminal only)
-  --link-admin STATE PROFILE         Live Linux operator console (private terminal only)
-  --link-managed            Full bridge with private lifecycle control, Link initially off
-  --link-ipc                Authenticated inherited pipes (requires --link-only)
-  --link-only               Private lifecycle control only, allow in-process promotion
-  --headless                Noninteractive bridge with a dedicated Link UDP bind
-  --headless-agents <list>  Required with --headless: none or comma-separated agy,claude,codex,opencode,dsh
-  --headless-root ro:/path|rw:/path  Explicit workspace root, repeatable (agents need a writable default)
-  --headless-version <version>       Refuse a different bridge version at startup
-  --link-state <directory>  Absolute private installation directory (required for managed roles)
-  --link-profile <uuid>     Stable profile UUID (required for managed roles)
-  --link-identity <dir>     Activate paired headless QUIC with private Linux operator identity
-  --link-tcp                Permit authenticated TCP fallback with --link-identity
-  --link-bind <ip:port>     Separate explicit UDP endpoint (required for managed roles)
-  --mode-json               Report validated mode and version without starting services
   -h, --help                Show help documentation`)
 }
 
@@ -185,11 +164,6 @@ func earlyMode(args []string) string {
 	if len(args) > 0 && args[0] == "relocate-debs" {
 		return "relocate-debs"
 	}
-	for _, arg := range args {
-		if arg == "--native-host" || strings.HasPrefix(arg, "chrome-extension://") {
-			return "native-host"
-		}
-	}
 	return ""
 }
 
@@ -211,50 +185,11 @@ func main() {
 		os.Exit(termuxmirrors.Main(args[1:]))
 	case "relocate-debs":
 		os.Exit(relocate.Main(args[1:], os.Stdin, os.Stdout, os.Stderr))
-	case "native-host":
-		os.Exit(nativehost.Run(nativehost.ParseArgs(args)))
 	}
-	if len(args) > 0 && args[0] == "--link-console" {
-		os.Exit(devicelink.Console(args[1:]))
-	}
-	if len(args) > 0 && args[0] == "--link-admin" {
-		os.Exit(devicelink.Admin(args[1:]))
-	}
-	options, bridgeArgs, err := devicelink.Parse(args, os.Getenv("BIND"), os.Getenv("PORT"))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
-	}
-	if options.Report {
-		if json.NewEncoder(os.Stdout).Encode(devicelink.Report(options.Mode)) != nil {
-			os.Exit(1)
-		}
-		return
-	}
-	os.Exit(run(options, bridgeArgs))
+	os.Exit(run(args))
 }
 
-func run(options devicelink.Options, args []string) int {
-	var link *devicelink.Runtime
-	var detached <-chan struct{}
-	if options.Managed {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if options.Mode == devicelink.Headless {
-			return headless.Run(ctx, options)
-		}
-		var err error
-		link, err = devicelink.Start(ctx, options)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-		defer link.Close()
-		if !link.AwaitFull() {
-			return 0
-		}
-		detached = link.Done()
-	}
+func run(args []string) int {
 
 	cfg := config.LoadConfig()
 
@@ -269,7 +204,7 @@ func run(options devicelink.Options, args []string) int {
 	var customDshBin string
 	var noDsh bool
 	var noAgyPatch bool
-	var noTelemetry bool
+	noTelemetry := true // Pezo privacy default: always block AGY Clearcut uploads
 	var providerSocket string
 	var requireGemini bool
 	var forceStart bool
@@ -438,31 +373,6 @@ func run(options devicelink.Options, args []string) int {
 	}
 
 	var listener net.Listener
-	if options.Managed {
-		forceStart = true
-		security.TrustProxyHeaders = false
-		noAgyPatch = true
-		switch options.Mode {
-		case devicelink.LinkOnly:
-			// Promotion never inherits external addresses, automatic patching or a hub prompt.
-			cfg.Bind, cfg.Port = "127.0.0.1", "1234"
-			skipHub = true
-		}
-		ip := net.ParseIP(cfg.Bind)
-		if ip == nil || !ip.IsLoopback() {
-			return 2
-		}
-		var err error
-		listener, err = net.Listen("tcp", net.JoinHostPort(cfg.Bind, cfg.Port))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "private bridge listener unavailable")
-			return 1
-		}
-		defer listener.Close()
-	}
-	if link != nil && link.Context().Err() != nil {
-		return 0
-	}
 	androiddns.Configure()
 	androidcerts.Configure()
 
@@ -500,7 +410,7 @@ func run(options devicelink.Options, args []string) int {
 	// The full token only on a terminal (someone started the bridge by hand) or with --show-token. The app runs the
 	// bridge through `| tee` into a log file, which gets the masked form. Checked before the run log replaces stdout.
 	shownToken, shownHeader := security.MaskSecret(secToken), security.MaskSecret(framedHeader)
-	if !options.Managed && (showToken || stdoutIsTerminal()) {
+	if showToken || stdoutIsTerminal() {
 		shownToken, shownHeader = secToken, framedHeader
 	}
 
@@ -679,8 +589,6 @@ func run(options devicelink.Options, args []string) int {
 	}
 	mux.Handle("/api/agent-skills/", agentSkills)
 
-	// On-device models (LiteRT-LM, run by the app on the phone's GPU): the runtime and model downloads
-	mux.Handle("/api/localllm/", localllm.NewManager(cfg.HomeDir))
 
 	// REST Endpoints
 	mux.HandleFunc("/api/health", h.HealthHandler)
@@ -977,10 +885,8 @@ func run(options devicelink.Options, args []string) int {
 	}
 
 	stopChan := make(chan os.Signal, 1)
-	if !options.Managed {
-		signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
-		defer signal.Stop(stopChan)
-	}
+	signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stopChan)
 
 	h.OnShutdown = func() {
 		log.Println("🛑 Received /api/shutdown request. Initiating graceful shutdown...")
@@ -990,7 +896,7 @@ func run(options devicelink.Options, args []string) int {
 		}
 	}
 
-	phoneServer := !options.Managed && os.Getenv("ANTIGEM_SERVER_RUN") != ""
+	phoneServer := os.Getenv("ANTIGEM_SERVER_RUN") != ""
 	if phoneServer {
 		// A second runner must fail before it can launch another hub.
 		var err error
@@ -1000,7 +906,7 @@ func run(options devicelink.Options, args []string) int {
 			return 1
 		}
 		defer listener.Close()
-	} else if !options.Managed {
+	} else {
 		go func() {
 			if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 				log.Fatalf("Server error: %v", err)
@@ -1108,46 +1014,19 @@ func run(options devicelink.Options, args []string) int {
 	}
 
 	result := 0
-	var serveErr chan error
-	if link != nil && link.Context().Err() == nil {
-		serveErr = make(chan error, 1)
-		server.BaseContext = func(net.Listener) context.Context { return link.Context() }
+	if phoneServer {
+		serveErr := make(chan error, 1)
 		go func() { serveErr <- server.Serve(listener) }()
-		agents := map[devicelink.Agent]func() bool{}
-		if !skipHub {
-			agents[devicelink.Antigravity] = hubMgr.Running
+		select {
+		case <-stopChan:
+		case err := <-serveErr:
+			if err != nil && err != http.ErrServerClosed {
+				log.Printf("Server error: %v", err)
+				result = 1
+			}
 		}
-		if claudeMgr != nil {
-			agents[devicelink.Claude] = claudeMgr.Running
-		}
-		if codexMgr != nil {
-			agents[devicelink.Codex] = codexMgr.Running
-		}
-		if openCodeMgr != nil {
-			agents[devicelink.OpenCode] = openCodeMgr.Running
-		}
-		if dshMgr != nil {
-			agents[devicelink.DeepSeek] = dshMgr.Running
-		}
-		// Never expose LoadConfig's working-directory fallback.
-		var roots []devicelink.WorkspaceRoot
-		if cfg.ProjectsBaseDir == filepath.Join(cfg.HomeDir, "projects") {
-			roots = []devicelink.WorkspaceRoot{{Path: cfg.ProjectsBaseDir}}
-		}
-		link.RegisterServices(roots, agents)
-		link.BridgeReady()
-	}
-	select {
-	case <-stopChan:
-	case <-detached:
-	case err := <-serveErr:
-		if err != nil && err != http.ErrServerClosed {
-			log.Print("private bridge listener failed")
-			result = 1
-		}
-	}
-	if link != nil {
-		link.Drain()
+	} else {
+		<-stopChan
 	}
 	fmt.Println("\n🛑 Shutting down antiGem server gracefully...")
 

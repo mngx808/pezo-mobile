@@ -1,7 +1,7 @@
 package ai.antigem.ui.settings.agents
 
 import ai.antigem.data.context.GlobalContext
-import ai.antigem.data.agent.local.LocalState
+import ai.antigem.data.agent.RetiredLocalState as LocalState
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
 import ai.antigem.ui.agents.AgentStatusEntry

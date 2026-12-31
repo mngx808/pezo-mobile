@@ -325,7 +325,7 @@ private val termuxOnlySections = setOf(
 
 /** The Ubuntu chroot is this phone's runtime (not server mode): Termux-only pages show a notice instead. */
 private fun chrootRunsPhone(): Boolean =
-    !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode && ai.antigem.data.local.chroot.ChrootManager.isActiveNow()
+    false
 
 internal val SettingsSection.termuxOnly: Boolean get() = this in termuxOnlySections
 

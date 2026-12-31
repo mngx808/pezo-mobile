@@ -3,10 +3,8 @@ package ai.antigem.ui.chat
 import ai.antigem.data.agent.agy.AgyWebAccess
 import ai.antigem.data.agent.agy.AgyAccessTarget
 import ai.antigem.data.clipboard.SafeClipboard
-import ai.antigem.ui.browser.openSignInBrowser
 import ai.antigem.i18n.L
 import ai.antigem.theme.AppColors
-import ai.antigem.ui.browser.BrowserSessionManager
 import ai.antigem.ui.components.AgyAccent
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
@@ -106,11 +104,9 @@ fun AgyBrowserDialog(vm: ChatViewModel, cascadeId: String?, onDismiss: () -> Uni
                     return@launch
                 }
                 when (action) {
-                    BrowserAction.APP -> {
-                        val manager = BrowserSessionManager.instance
-                        manager.ensureInitialized(context.applicationContext)
-                        manager.openUrl(link.url, newTab = true)
-                        vm.requestViewMode("BROWSER")
+                    BrowserAction.APP -> if (!openSignInBrowser(context, link.url)) {
+                        error = L.agyAccess.browserLaunchFailed
+                        return@launch
                     }
                     BrowserAction.EXTERNAL -> if (!openSignInBrowser(context, link.url)) {
                         error = L.agyAccess.browserLaunchFailed
@@ -201,3 +197,11 @@ fun AgyBrowserDialog(vm: ChatViewModel, cascadeId: String?, onDismiss: () -> Uni
         dismissButton = { TextButton(onClick = onDismiss) { Text(L.chat.agyBrowser.close) } }
     )
 }
+
+private fun openSignInBrowser(context: android.content.Context, url: String): Boolean = runCatching {
+    context.startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+    true
+}.getOrDefault(false)

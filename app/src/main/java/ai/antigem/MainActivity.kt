@@ -38,7 +38,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import ai.antigem.theme.GeminiTheme
 import ai.antigem.ui.chat.ChatScreen
-import ai.antigem.ui.browser.BrowserScreen
 import ai.antigem.ui.chat.ChatViewModel
 import ai.antigem.ui.chat.ChatViewModelHolder
 import ai.antigem.data.service.BackgroundRecovery
@@ -132,8 +131,7 @@ class MainActivity : ComponentActivity() {
         ai.antigem.ui.onboarding.FirstSetup.init(this)
         ai.antigem.data.context.GlobalContext.init(this)
         ai.antigem.data.memory.AgentMemory.init(this)
-        ai.antigem.data.egm.EgmManager.init(this)
-        ai.antigem.data.remote.inspector.NetworkInspectorManager.isEnabled =
+                ai.antigem.data.remote.inspector.NetworkInspectorManager.isEnabled =
             chatViewModel.authPreferences.getNetworkInspectorEnabledSync()
         ai.antigem.data.remote.inspector.NetworkInspectorManager.isFloatingBubbleEnabled =
             chatViewModel.authPreferences.getFloatingNetworkInspectorEnabledSync()
@@ -143,12 +141,11 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
         }
         // web data in a spare folder because an old AntiGem process is stuck closing: says so once
-        ai.antigem.ui.browser.WebViewDataDir.noticeIfSpare(this)
+        ai.antigem.data.web.WebViewDataDir.noticeIfSpare(this)
 
         ai.antigem.data.service.AntiGemService.startForChatScreen(this)
         ai.antigem.data.daemon.IdeDaemonManager.init(this)
-        ai.antigem.ui.browser.BrowserSessionManager.instance.init(this)
-        ai.antigem.data.local.LocalTerminalBridge.instance.init(this)
+                ai.antigem.data.local.LocalTerminalBridge.instance.init(this)
         ai.antigem.data.notes.NotesRepository.init(this)
         ai.antigem.data.files.ExplorerPrefs.init(this)
         // temporary video / attachment / share copies left from earlier runs
@@ -156,13 +153,11 @@ class MainActivity : ComponentActivity() {
         resetTerminalLauncherOnce()
         ai.antigem.data.preferences.TerminalLauncherManager.restoreTerminalActivity(this)
         // the Network Interceptor's on/off switch (its page, MCP presets and switcher item follow it)
-        ai.antigem.data.netcap.NetcapFeature.init(this)
-        ai.antigem.data.remote.AndroidLocalBridgeServer.instance.start(this)
+                ai.antigem.data.remote.AndroidLocalBridgeServer.instance.start(this)
         ai.antigem.data.jarvis.JarvisController.attach(application, chatViewModel)
         ai.antigem.data.teams.TeamCore.attach(application, chatViewModel)
         // Jarvis over other apps (Settings → Jarvis → Screen & look → Float over other apps)
-        ai.antigem.ui.jarvis.JarvisFloating.attach(this)
-        // the pet over other apps (Settings → Pets → Outside AntiGem)
+                // the pet over other apps (Settings → Pets → Outside AntiGem)
         ai.antigem.ui.components.pet.PetFloating.attach(this, chatViewModel)
         ai.antigem.data.agent.ChatCompletionMonitor.start(application, chatViewModel)
         // Notifications and the in-app banner (Settings → Notifications & alerts)
@@ -172,17 +167,11 @@ class MainActivity : ComponentActivity() {
         handleJarvisIntent(intent)
         handleVoiceCallIntent(intent)
         // the capture notification's tap: the Network page (also on a cold start, through the first page shown)
-        if (ai.antigem.ui.netcap.NetFloating.handleIntent(intent)) chatViewModel.requestViewMode("NETWORK")
-        if (ai.antigem.data.media.YouTubeMediaSessionManager.handleNotificationIntent(intent)) chatViewModel.requestViewMode("BROWSER")
-        // Home-screen shortcuts and widgets: the chat / page / script they asked for (not again when recreated); the
+                        // Home-screen shortcuts and widgets: the chat / page / script they asked for (not again when recreated); the
         // chat list they show is kept up to date from here on
-        if (savedInstanceState == null) ai.antigem.data.homescreen.HomeRouter.handle(this, chatViewModel, intent)
-        ai.antigem.data.homescreen.HomeSnapshot.start(application, chatViewModel)
-        // links are signed one by one now: shortcuts and widgets made before get their signature once
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { ai.antigem.data.homescreen.HomeLinks.resignOnce(applicationContext) }
-        ai.antigem.ui.homescreen.HomeWidgets.publishPreviews(this)
-        ai.antigem.ui.homescreen.HomeWidgets.redrawOncePerVersion(this)
-        // Voice call tile / shortcut: the floating call window stays away while this screen is up; the long-press menu
+        if (savedInstanceState == null) handlePezoDeepLink(intent)
+                // links are signed one by one now: shortcuts and widgets made before get their signature once
+                                // Voice call tile / shortcut: the floating call window stays away while this screen is up; the long-press menu
         // of the app icon gets "Voice call"
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
@@ -261,7 +250,7 @@ class MainActivity : ComponentActivity() {
                     "FILES" -> AppViewMode.FILES
                     "RUN" -> AppViewMode.RUN
                     "TEAMS" -> AppViewMode.TEAMS
-                    "NETWORK" -> if (ai.antigem.data.netcap.NetcapFeature.isActive(this@MainActivity)) AppViewMode.NETWORK else AppViewMode.CHAT
+                    "NETWORK" -> AppViewMode.CHAT
                     else -> AppViewMode.CHAT
                 }
             }
@@ -289,7 +278,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(requestedMode) {
                 val requested = requestedMode ?: return@LaunchedEffect
                 val mode = AppViewMode.entries.find { it.name == requested }
-                if (mode != null && (mode != AppViewMode.NETWORK || ai.antigem.data.netcap.NetcapFeature.isActive(this@MainActivity))) {
+                if (mode != null && mode != AppViewMode.NETWORK && mode != AppViewMode.BROWSER) {
                     nav.open(mode)
                 }
                 chatViewModel.requestedViewMode.compareAndSet(requested, null)
@@ -299,16 +288,9 @@ class MainActivity : ComponentActivity() {
             val savedSwitcherItems by chatViewModel.floatingSwitcherItems.collectAsState()
             // the Network page shows in the switcher and the page overview only while the Network Interceptor is on
             // (Settings → Network Interceptor) and its engine is on the phone
-            val networkActive by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
+            val networkActive = false
             val floatingSwitcherItems = remember(savedSwitcherItems, networkActive) {
                 if (networkActive) savedSwitcherItems else savedSwitcherItems.filter { it != "network" }
-            }
-            LaunchedEffect(networkActive) {
-                // just turned on (and downloaded): the page joins the switcher once (the user can take it out again)
-                if (networkActive && ai.antigem.data.netcap.NetcapFeature.takeAddToSwitcher(this@MainActivity)) {
-                    val cur = chatViewModel.authPreferences.getFloatingSwitcherItemsSync()
-                    if ("network" !in cur) chatViewModel.setFloatingSwitcherItems(cur + "network")
-                }
             }
             val floatingSwitcherAutoCollapseSec by chatViewModel.floatingSwitcherAutoCollapseSec.collectAsState()
             val floatingSwitcherPosX by chatViewModel.floatingSwitcherPosX.collectAsState()
@@ -362,9 +344,8 @@ class MainActivity : ComponentActivity() {
             val isFloatingNetworkInspectorEnabled by chatViewModel.isFloatingNetworkInspectorEnabled.collectAsState()
             var showNetworkInspectorDialog by remember { mutableStateOf(false) }
 
-            var pendingUpdateInfo by remember { mutableStateOf<ai.antigem.data.updater.AppUpdateInfo?>(null) }
-            val updateManager = remember { ai.antigem.data.updater.AppUpdateManager(this@MainActivity) }
-
+            val pendingUpdateInfo: Any? = null
+            
             var appUpdateCheckDone by remember { mutableStateOf(false) }
             // beta updates turned off by themselves with this stable version: told once, after the app's update dialog
             var showBetaOffNotice by remember { mutableStateOf(false) }
@@ -372,10 +353,6 @@ class MainActivity : ComponentActivity() {
             val settingsResetNotice by ai.antigem.data.preferences.AuthPreferences.settingsResetNotice.collectAsState()
 
             LaunchedEffect(Unit) {
-                showBetaOffNotice = ai.antigem.data.updater.BetaUpdates.offNoticeDue(this@MainActivity)
-                updateManager.checkForUpdates().onSuccess { info ->
-                    pendingUpdateInfo = info
-                }
                 appUpdateCheckDone = true
             }
 
@@ -387,15 +364,7 @@ class MainActivity : ComponentActivity() {
             val languageUpdateOffer = ai.antigem.i18n.LanguageUpdateCheck.offer
             // the first-launch setup is done (or was never needed): until then it is the only thing on screen
             val setupDone by ai.antigem.ui.onboarding.FirstSetup.done.collectAsState()
-            val analytics = remember { ai.antigem.data.analytics.AndroidAnalytics.get(this@MainActivity) }
-            val analyticsState = analytics?.state?.collectAsState()?.value
             val publicPane = history.activeMode != AppViewMode.PRIVATE_SPACE
-            if (analytics != null && publicPane) {
-                androidx.lifecycle.compose.LifecycleResumeEffect(analytics) {
-                    analytics.foreground(true)
-                    onPauseOrDispose { analytics.foreground(false) }
-                }
-            }
 
             LaunchedEffect(isFloatingDiagnosticsEnabled) {
                 if (isFloatingDiagnosticsEnabled) {
@@ -518,16 +487,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
-                        // Required updates open immediately. Optional ones open from the welcome card.
-                        pendingUpdateInfo?.takeIf { setupUpdateOpen || it.isRequired }?.let { updateInfo ->
-                            ai.antigem.ui.updater.AppUpdateDialog(
-                                updateInfo = updateInfo,
-                                onDismiss = {
-                                    setupUpdateOpen = false
-                                    pendingUpdateInfo = null
-                                }
-                            )
-                        }
                     } else if (showPermissionsDialog) {
                         ai.antigem.ui.components.AppPermissionsDialog(
                             onDismissOrCompleted = {
@@ -763,10 +722,7 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     val tabs = if (LocalBottomSpace.current > 0.dp) embeddedNavigation else null
                                     CompositionLocalProvider(LocalEmbeddedNavigation provides tabs) {
-                                        BrowserScreen(
-                                            isVisible = visibleMode == AppViewMode.BROWSER,
-                                            onClose = { if (history.activeMode == AppViewMode.BROWSER) nav.back(visitId) }
-                                        )
+                                        Unit
                                     }
                                 }
 
@@ -868,15 +824,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 if (currentViewMode == AppViewMode.NETWORK && networkActive) hasEverOpenedNetwork = true
-                                val networkPageWanted by ai.antigem.ui.netcap.NetFloating.pageWanted.collectAsState()
-                                LaunchedEffect(networkPageWanted) {
-                                    if (networkPageWanted) {
-                                        if (history.activeMode != AppViewMode.NETWORK && networkActive) {
-                                            nav.open(AppViewMode.NETWORK)
-                                        }
-                                        ai.antigem.ui.netcap.NetFloating.pageShown()
-                                    }
-                                }
                                 val networkScope = rememberCoroutineScope()
                                 val openNetworkFileInIde: (String) -> Unit = { path ->
                                     networkScope.launch {
@@ -896,19 +843,9 @@ class MainActivity : ComponentActivity() {
                                     nav.open(AppViewMode.CHAT)
                                 }
                                 val openNetworkSettings: (Boolean) -> Unit = { cert ->
-                                    if (cert) ai.antigem.ui.netcap.NetSettingsJump.toCert()
-                                    nav.settings(SettingsSection.NETWORK_INTERCEPTOR)
+                                                                        nav.settings(SettingsSection.NETWORK_INTERCEPTOR)
                                 }
                                 // the separate Interceptor window asks for the IDE, the chat or Settings here
-                                val handoff by ai.antigem.ui.netcap.NetHandoff.req.collectAsState()
-                                LaunchedEffect(handoff) {
-                                    when (val h = handoff ?: return@LaunchedEffect) {
-                                        is ai.antigem.ui.netcap.NetHandoff.Req.Ide -> openNetworkFileInIde(h.path)
-                                        is ai.antigem.ui.netcap.NetHandoff.Req.AskAi -> askAiFromNetwork(h.text)
-                                        is ai.antigem.ui.netcap.NetHandoff.Req.Settings -> openNetworkSettings(h.cert)
-                                    }
-                                    ai.antigem.ui.netcap.NetHandoff.consume()
-                                }
                                 PaneBox(visibleMode == AppViewMode.NETWORK,
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -918,18 +855,7 @@ class MainActivity : ComponentActivity() {
                                         .pageSnapshotSource(AppViewMode.NETWORK, pageOverviewInUse)
                                         .hiddenWhileOffscreen(visibleMode == AppViewMode.NETWORK)
                                 ) {
-                                    if (hasEverOpenedNetwork) {
-                                        ai.antigem.ui.netcap.NetworkScreen(
-                                            isVisible = visibleMode == AppViewMode.NETWORK,
-                                            onClose = { if (history.activeMode == AppViewMode.NETWORK) nav.back(visitId) },
-                                            onOpenInIde = openNetworkFileInIde,
-                                            onAskAi = askAiFromNetwork,
-                                            onOpenSettings = openNetworkSettings,
-                                            onMinimize = { explicit ->
-                                                ai.antigem.ui.netcap.NetFloating.minimize(this@MainActivity, ai.antigem.ui.netcap.NetHostKind.MAIN, explicit)
-                                            }
-                                        )
-                                    }
+                                    Unit
                                 }
 
                                 val teamsWanted by ai.antigem.ui.teams.TeamsNav.request.collectAsState()
@@ -1178,8 +1104,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 // Floating Video Player Overlay for active background/in-app playback controls
-                                ai.antigem.ui.components.FloatingVideoPlayerOverlay()
-                                ai.antigem.ui.components.AudioOverlay()
+                                                                ai.antigem.ui.components.AudioOverlay()
                                 ai.antigem.ui.components.VoiceNoteLibrary()
                                 ai.antigem.ui.components.OutboxHost(chatViewModel) { key ->
                                     nav.selectHistoryChat(key.chat, key.agent)
@@ -1196,8 +1121,7 @@ class MainActivity : ComponentActivity() {
                                 // questions only the user may answer (Jarvis' looser approval modes, the AI reply language…)
                                 ai.antigem.ui.components.UserConfirmHost()
                                 // "Add to home screen" anywhere: the icon dialog first (Settings, chats, browser, mini apps)
-                                ai.antigem.ui.homescreen.ShortcutIconHost(fallback = true)
-
+                                
                                 // Real-time floating live diagnostics overlay (JVM Threads, OkHttp queues, connections, lag)
                                 if (isFloatingDiagnosticsEnabled) {
                                     ai.antigem.ui.components.FloatingDiagnosticsOverlay(
@@ -1234,10 +1158,6 @@ class MainActivity : ComponentActivity() {
 
                                 // the "Is AntiGem being good to you?" ask (Settings → Donate): after a reply finishes, days
                                 // into using the app, at most twice in all; nothing at start-up
-                                ai.antigem.ui.donate.DonateAskHost(
-                                    prefs = chatViewModel.authPreferences,
-                                    working = chatViewModel.isCurrentChatActivelyRunning
-                                )
 
                                 // Global Network Inspector Dialog
                                 if (showNetworkInspectorDialog) {
@@ -1283,8 +1203,6 @@ class MainActivity : ComponentActivity() {
                                     showBetaOffNotice -> "beta_off"
                                     settingsResetNotice -> "settings_reset"
                                     languageUpdateOffer != null -> "language"
-                                    publicPane && analyticsState?.loading == false &&
-                                        analyticsState.record.consent == ai.antigem.analytics.Consent.UNDECIDED -> "analytics"
                                     !securityReviewDone && "security" !in answeredNotices -> "security"
                                     !launcherQuestionDone && "terminal_icon" !in answeredNotices -> "terminal_icon"
                                     linuxDue && !linuxUpdate.running -> "termux_update"
@@ -1319,32 +1237,11 @@ class MainActivity : ComponentActivity() {
                                             onDismiss = { answeredPeriod = linuxPeriod }
                                         )
                                     }
-                                    "update" -> pendingUpdateInfo?.let { updateInfo ->
-                                        ai.antigem.ui.updater.AppUpdateDialog(
-                                            updateInfo = updateInfo,
-                                            onDismiss = { pendingUpdateInfo = null }
-                                        )
-                                    }
-                                    // beta updates turned off by this stable version (once)
-                                    "beta_off" -> ai.antigem.ui.updater.BetaOffNoticeDialog(onDismiss = {
-                                        ai.antigem.data.updater.BetaUpdates.offNoticeShown(this@MainActivity)
-                                        showBetaOffNotice = false
-                                    })
                                     // the settings file was damaged and rebuilt (once)
                                     "settings_reset" -> ai.antigem.ui.components.SettingsResetNoticeDialog(onDismiss = {
                                         prefsForNotices.dismissSettingsResetNotice()
                                     })
-                                    // a newer version of the community language on screen
-                                    "language" -> languageUpdateOffer?.let { offer ->
-                                        ai.antigem.ui.updater.LanguageUpdateDialog(
-                                            offer = offer,
-                                            onNotNow = { ai.antigem.i18n.LanguageUpdateCheck.notNow(this@MainActivity) },
-                                            onDone = { ai.antigem.i18n.LanguageUpdateCheck.clear() }
-                                        )
-                                    }
-                                    "analytics" -> if (analytics != null && dueNotice == "analytics") {
-                                        ai.antigem.ui.onboarding.AnalyticsNotice(analytics)
-                                    }
+                                    "language" -> Unit
                                     "security" -> ai.antigem.ui.onboarding.SecurityReviewDialog(
                                         onComplete = {
                                             answeredNotices = answeredNotices + "security"
@@ -1378,8 +1275,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     }
-                    ai.antigem.ui.vscreen.VScreenOverlay()
-                }
+                                    }
             }
             }
         }
@@ -1415,8 +1311,35 @@ class MainActivity : ComponentActivity() {
         }
         ai.antigem.data.service.AntiGemService.startForChatScreen(this)
         // the chroot's DNS: a network switch the callback missed while AntiGem was in the background (no root call when unchanged)
-        val chroot = ai.antigem.data.local.chroot.ChrootManager
-        if (chroot.isActiveNow()) chroot.scope.launch { chroot.refreshDns(applicationContext) }
+    }
+
+    
+    private fun handlePezoDeepLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "antigem") return
+        when (uri.authority) {
+            "chat" -> {
+                val id = uri.getQueryParameter("id")?.takeIf { it.isNotBlank() } ?: return
+                val agent = uri.getQueryParameter("agent")?.let { name ->
+                    ai.antigem.domain.model.AgentKind.entries.firstOrNull { it.name == name }
+                } ?: return
+                chatViewModel.requestViewMode("CHAT")
+                chatViewModel.openChatFromOutside(id, agent)
+            }
+            "team" -> chatViewModel.requestViewMode("TEAMS")
+            "page" -> when (uri.getQueryParameter("name")) {
+                "terminal" -> chatViewModel.requestViewMode("TERMINAL")
+                "files" -> chatViewModel.requestViewMode("FILES")
+                else -> chatViewModel.requestViewMode("CHAT")
+            }
+            "new" -> {
+                val agent = uri.getQueryParameter("agent")?.let { name ->
+                    ai.antigem.domain.model.AgentKind.entries.firstOrNull { it.name == name }
+                }
+                if (agent != null) chatViewModel.startNewChat(agent)
+                chatViewModel.requestViewMode("CHAT")
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1430,9 +1353,7 @@ class MainActivity : ComponentActivity() {
         handleJarvisIntent(intent)
         handleVoiceCallIntent(intent)
         // the capture notification's tap: the Network page (also on a cold start, through the first page shown)
-        if (ai.antigem.ui.netcap.NetFloating.handleIntent(intent)) chatViewModel.requestViewMode("NETWORK")
-        if (ai.antigem.data.media.YouTubeMediaSessionManager.handleNotificationIntent(intent)) chatViewModel.requestViewMode("BROWSER")
-        ai.antigem.data.homescreen.HomeRouter.handle(this, chatViewModel, intent)
+                        handlePezoDeepLink(intent)
     }
 
     /**

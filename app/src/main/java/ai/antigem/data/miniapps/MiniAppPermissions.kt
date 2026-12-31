@@ -136,7 +136,7 @@ object MiniAppPermissions {
         val path = app.permissions[name]?.optString("path")?.takeIf { name.startsWith("storage:") } ?: return false
         val f = runCatching { toFile(context, app, path) }.getOrNull() ?: return true
         // a hidden folder in home (keys, logins): the typed confirmation, except for the official apps
-        if (isHomeDotPath(context, f) && !MiniAppStore.isOfficial(app)) return true
+        if (isHomeDotPath(context, f)) return true
         return isBroadFolder(context, f)
     }
 

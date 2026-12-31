@@ -11,7 +11,6 @@ import ai.antigem.data.agent.AgentPreferences
 import ai.antigem.data.local.LocalEnvironmentManager
 import ai.antigem.data.local.LocalServerManager
 import ai.antigem.data.local.LocalServerStatus
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.AgyBridgeService
 import ai.antigem.data.remote.SystemStatus
@@ -243,7 +242,7 @@ object Troubleshoot {
         val T = L.settings.troubleshoot
         f.pc = AuthPreferences.pcOverride != null
         f.remote = AuthPreferences.currentRemoteMode
-        f.chroot = !f.remote && runCatching { ChrootManager.isActiveNow() }.getOrDefault(false)
+        f.chroot = false
         f.localPhone = !f.remote && !f.chroot
         f.bridgeUrl = AuthPreferences.currentBridgeHttpUrl.trimEnd('/')
         f.hubUrl = AuthPreferences.currentHubUrl.trimEnd('/')

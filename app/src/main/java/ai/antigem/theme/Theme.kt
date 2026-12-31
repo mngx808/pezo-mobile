@@ -191,7 +191,7 @@ fun GeminiTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         val activity = view.context as? Activity
-        if (activity != null && activity !is ai.antigem.ui.bubble.FloatingChatActivity) {
+        if (activity != null) {
             SideEffect {
                 val window = activity.window
                 val colorScheme = if (activity is ai.antigem.MainActivity) chat.material else base.material

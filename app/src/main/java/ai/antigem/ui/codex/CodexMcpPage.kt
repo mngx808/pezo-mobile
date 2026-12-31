@@ -150,8 +150,6 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf<McpDraft?>(null) }
-    var choosePlugin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var showReaDialog by ai.antigem.ui.settings.rememberReaEditor()
     var toggling by remember { mutableStateOf<String?>(null) } // server being turned off or on
 
     var pendingRemove by remember { mutableStateOf<String?>(null) }
@@ -225,23 +223,11 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
     val bridge = ai.antigem.data.remote.AndroidLocalBridgeServer
     fun local(name: String, path: String) = McpDraft(name = name, url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = lines(deviceHeaders))
     // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
-    val netcapOn by ai.antigem.data.netcap.NetcapFeature.active.collectAsState()
-    ai.antigem.ui.settings.search.searchDependency(!netcapOn, "common.quickPresets", L.common.quickPresets) { it == "netcap.preset.title" }
     val presets = listOfNotNull(
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.customPluginMcp, page = "MCP"),
-            L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, null),
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.pluginDeveloper, page = "MCP"),
-            L.common.pluginDeveloper, L.codex.mcp.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.miniAppDeveloper, page = "MCP"),
             L.common.miniAppDeveloper, L.codex.mcp.buildTestSignMiniApps, Icons.Outlined.Apps, local(bridge.MINI_APP_DEVELOPER_MCP_NAME, "/mini_app_developer")),
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.browser, page = "MCP"),
-            L.common.browser, L.common.controlTheInAppBrowser, Icons.Outlined.Language, local("browser_mcp", "/browser")),
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.terminal, page = "MCP"),
             L.common.terminal, L.codex.mcp.runCommandsInTheTerminal, Icons.Outlined.Terminal, local("terminal_mcp", "/terminal")),
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.codex.mcp.android, page = "MCP"),
-            L.codex.mcp.android, L.codex.mcp.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.netcap.preset.title, page = "MCP"),
-            L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, local(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.notesToDos, page = "MCP"),
             L.common.notesToDos, L.codex.mcp.readEditYourNotes, Icons.Outlined.EditNote, local(bridge.NOTES_MCP_NAME, "/notes")),
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.jarvis, page = "MCP"),
@@ -256,8 +242,6 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
             L.common.stitch, L.codex.mcp.googleStitchUiDesignApiKey, Icons.Outlined.Palette,
             McpDraft(name = "stitch", url = "https://stitch.googleapis.com/mcp", headers = "X-Goog-Api-Key: ")),
         // REA runs in the terminal's proot-distro Ubuntu; its tile picks the tool groups
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.settings.extensions.rea, page = "MCP"),
-            L.settings.extensions.rea, L.codex.mcp.reverseEngineeringApkNative, Icons.Outlined.BugReport, null),
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.codex.mcp.customServer, page = "MCP")
             .searchTarget(SettingsSection.CODEX_PAGE, L.codex.mcp.startupTimeout, page = "MCP")
             .searchTarget(SettingsSection.CODEX_PAGE, L.settings.environment.pick, page = "MCP")
@@ -266,35 +250,6 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
             L.codex.mcp.customServer, L.codex.mcp.anyRemoteHttpOrLocalCommand, Icons.Outlined.Add, McpDraft())
     ).filterNotNull()
     // REA servers: local servers running the rea-mcp launcher (name → env)
-    val reaServers = servers.mapNotNull { srv ->
-        val command = srv.config.str("command")
-        if (!ai.antigem.data.rea.ReaManager.isReaCommand(command)) return@mapNotNull null
-        srv.name to stringsOf(srv.config, "env")
-    }.toMap()
-    if (showReaDialog && loadedServers && !loading) ai.antigem.ui.settings.ReaServerDialog(
-        agent = L.common.codex,
-        existing = reaServers,
-        takenNames = servers.map { it.name }.toSet(),
-        canReplace = true,
-        onDismiss = { showReaDialog = false },
-        onSave = { name, env ->
-            showReaDialog = false
-            scope.launch {
-                loading = true
-                val result = mcp.local(name, listOf(ai.antigem.data.rea.ReaManager.LAUNCHER), env,
-                    previous = servers.find { it.name == name }?.config)
-                finish(name, result, L.settings.agents.saved(name), { L.codex.mcp.couldNotSaveMessage(it) })
-                loading = false
-            }
-        },
-        onOpenRea = onOpenRea,
-        onOpenGroups = onOpenReaGroups
-    )
-    if (choosePlugin) ai.antigem.ui.settings.WebViewExtensionMcpPicker(onDismiss = { choosePlugin = false }) { extension ->
-        val m = ai.antigem.ui.browser.BrowserExtensionManager.instance
-        draft = McpDraft(name = m.mcpServerName(extension.id), url = m.mcpUrl(extension.id), headers = lines(deviceHeaders))
-        choosePlugin = false
-    }
 
     Column(
         Modifier.fillMaxSize().settingsScroll(rememberScrollState()).padding(16.dp),
@@ -318,7 +273,7 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
                 val d = p.draft
                 val name = d?.name.orEmpty()
                 val isRea = p.icon == Icons.Outlined.BugReport && d == null
-                val added = if (isRea) reaServers.isNotEmpty()
+                val added = if (false) false
                     else name.isNotBlank() && servers.any { it.name == name || (bridge.isDeveloperMcpName(name) && bridge.isDeveloperMcpName(it.name)) }
                 ai.antigem.ui.settings.McpPresetCell(
                     tag = p.tag,
@@ -328,8 +283,8 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
                     enabled = loadedServers && !loading && (isRea || !added),
                 ) {
                     when {
-                        isRea -> showReaDialog = true
-                        d == null -> choosePlugin = true
+                        isRea -> Unit
+                        d == null -> Unit
                         else -> draft = d
                     }
                 }

@@ -103,7 +103,7 @@ object MiniAppPackages {
     /** Downloads a package from an https:// link (a release page, a server, a cloud drive's direct link) and verifies it. */
     suspend fun download(context: Context, link: String, onProgress: (Int) -> Unit): PendingInstall = withContext(Dispatchers.IO) {
         val url = link.trim().toHttpUrlOrNull() ?: throw MiniAppError("TypeError", "That isn't a link")
-        if (!url.isHttps && !ai.antigem.data.miniapps.MiniAppStore.allowed(url)) throw MiniAppError("SecurityError", "Only https:// links: a package from an http:// link could be swapped on the way")
+        if (!url.isHttps) throw MiniAppError("SecurityError", "Only https:// links: a package from an http:// link could be swapped on the way")
         val file = File(cache(context), "pkg-${System.nanoTime()}.agapp")
         val call = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
             .newCall(Request.Builder().url(url).header("Accept", "${MiniAppSigning.MIME}, application/octet-stream;q=0.9, */*;q=0.5").build())
@@ -123,17 +123,6 @@ object MiniAppPackages {
         } finally { cancel?.dispose() }
     }
 
-    /** A package from the "Get apps" catalog: downloaded, then it must be exactly the one the catalog lists. */
-    suspend fun downloadFromStore(context: Context, e: ai.antigem.data.miniapps.MiniAppStore.Entry, onProgress: (Int) -> Unit): PendingInstall {
-        val p = download(context, e.packageUrl, onProgress)
-        try {
-            val sha = withContext(Dispatchers.IO) { p.file.inputStream().use { MiniAppSigning.sha256Hex(it) } }
-            if (!sha.equals(e.sha256, ignoreCase = true)) throw MiniAppError("SecurityError", "The download doesn't match the catalog (checksum). Try again in a few minutes")
-            if (!p.plan.pkg.fingerprint.equals(e.fingerprint, ignoreCase = true)) throw MiniAppError("SecurityError", "The package is signed by a different key than the catalog says")
-            if (p.plan.pkg.id != e.id) throw MiniAppError("SecurityError", "The package is ${p.plan.pkg.id}, not ${e.id}")
-        } catch (t: Throwable) { p.file.delete(); throw t }
-        return p
-    }
 
     /** Where signed packages go: ~/mini-apps-dist (the agent and the file explorer see it). Key backups go to Download/AntiGem. */
     fun distDir(context: Context) = File(MiniApps.home(context), "mini-apps-dist").also { it.mkdirs() }
@@ -153,7 +142,6 @@ object MiniAppPackages {
 sealed class InstallSource {
     class FromUri(val uri: Uri) : InstallSource()
     class FromLink(val url: String) : InstallSource()
-    class FromStore(val entry: ai.antigem.data.miniapps.MiniAppStore.Entry) : InstallSource()
 }
 
 private sealed class InstallStage {
@@ -178,10 +166,6 @@ fun PackageInstaller(source: InstallSource, onClose: () -> Unit) {
                 is InstallSource.FromLink -> {
                     stage = InstallStage.Loading(L.miniapps.miniAppInstallUi.downloading)
                     MiniAppPackages.download(context, source.url) { pct -> stage = InstallStage.Loading(L.miniapps.miniAppInstallUi.downloading, pct) }
-                }
-                is InstallSource.FromStore -> {
-                    stage = InstallStage.Loading("Downloading ${source.entry.name}…")
-                    MiniAppPackages.downloadFromStore(context, source.entry) { pct -> stage = InstallStage.Loading("Downloading ${source.entry.name}…", pct) }
                 }
             }
         }.fold({ InstallStage.Ready(it) }, { InstallStage.Failed(it.message ?: it.javaClass.simpleName) })

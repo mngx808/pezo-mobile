@@ -4,12 +4,10 @@ import ai.antigem.data.agent.opencode.OpenCodeChatBackend
 import ai.antigem.data.clipboard.SafeClipboard
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.i18n.L
-import ai.antigem.ui.browser.BrowserSessionManager
 import ai.antigem.ui.chat.ChatViewModelHolder
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
 import ai.antigem.ui.components.OpenCodeAccent
-import ai.antigem.ui.browser.openSignInBrowser
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -71,12 +69,9 @@ internal fun OpenCodeBrowserDialog(backend: OpenCodeChatBackend, onDismiss: () -
                     return@launch
                 }
                 when (action) {
-                    BrowserAction.APP -> {
-                        val manager = BrowserSessionManager.instance
-                        manager.ensureInitialized(context.applicationContext)
-                        val tab = manager.openUrl(link.url, newTab = true)
-                        link.chatUrl(sessionId)?.let { tab.afterSignIn = "${link.origin}/" to it }
-                        ChatViewModelHolder.peek()?.requestViewMode("BROWSER")
+                    BrowserAction.APP -> if (!openSignInBrowser(context, link.url)) {
+                        error = L.opencode.chatUi.browserOpenFailed
+                        return@launch
                     }
                     BrowserAction.EXTERNAL -> if (!openSignInBrowser(context, link.url)) {
                         error = L.opencode.chatUi.browserOpenFailed
@@ -143,3 +138,11 @@ internal fun OpenCodeBrowserDialog(backend: OpenCodeChatBackend, onDismiss: () -
         dismissButton = { TextButton(onClick = onDismiss) { Text(L.common.close) } }
     )
 }
+
+private fun openSignInBrowser(context: android.content.Context, url: String): Boolean = runCatching {
+    context.startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+    true
+}.getOrDefault(false)

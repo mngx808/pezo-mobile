@@ -642,11 +642,13 @@ func (m *Manager) loadCatalog(ctx context.Context) *modelCatalog {
 	if cat := fromDisk(true); cat != nil {
 		return keep(cat)
 	}
-	if data := downloadCatalog(ctx); data != nil {
-		if cat := parseCatalog(data); cat != nil {
-			_ = os.MkdirAll(m.dataDir(), 0700)
-			_ = os.WriteFile(m.catalogCachePath(), data, 0600)
-			return keep(cat)
+	if os.Getenv("PEZO_FETCH_MODELS_DEV") == "1" {
+		if data := downloadCatalog(ctx); data != nil {
+			if cat := parseCatalog(data); cat != nil {
+				_ = os.MkdirAll(m.dataDir(), 0700)
+				_ = os.WriteFile(m.catalogCachePath(), data, 0600)
+				return keep(cat)
+			}
 		}
 	}
 	if cat := fromDisk(false); cat != nil {

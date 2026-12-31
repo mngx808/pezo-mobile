@@ -2,7 +2,6 @@ package ai.antigem.ui.settings.connections
 
 import ai.antigem.BuildConfig
 import ai.antigem.data.local.LocalEnvironmentManager
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.pc.PcConnect
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.RemoteServerManager
@@ -58,13 +57,11 @@ internal fun runtimeName(): String {
     if (pc == null && AuthPreferences.currentRemoteMode && LocalSettingsReady.current) LaunchedEffect(context) {
         host = AuthPreferences(context).termuxSshHost.first()
     }
-    ChrootManager.activePath.collectAsState().value
-    return when {
+        return when {
         pc != null -> pc.name
         AuthPreferences.currentRemoteMode -> host.ifBlank { AuthPreferences.hostOf(AuthPreferences.currentBridgeHttpUrl).takeUnless {
             AuthPreferences.isLoopbackHost(it) } ?: L.common.server }
-        ChrootManager.isActiveNow() -> L.settings.connections.local(ChrootManager.activeInstallNow()?.name ?: L.common.ubuntuChroot)
-        else -> L.settings.connections.local(L.settings.shell.antigem)
+                else -> L.settings.connections.local(L.settings.shell.antigem)
     }
 }
 
@@ -89,7 +86,7 @@ internal fun ResetPage() {
     ConnectionColumn {
         ConnectionCard {
             if (eligible) {
-                Text(L.settings.chrootSettingsScreens.wipesEverythingOfAntigemItsBuilt(ChrootManager.BASE_DIR))
+                Text(L.settings.connections.resetInfo)
                 Text(L.settings.systemPages.outside)
                 TextButton(onClick = { show = true }, modifier = Modifier.searchableSetting(SettingsSection.APP_RESET,
                     L.settings.chrootSettingsScreens.deleteAllAppDataFactoryReset, keywords = "wipe erase clear everything")) {
@@ -191,16 +188,13 @@ internal fun ServerPage(vm: ChatViewModel, nav: SettingsNavigation, visit: Setti
                         Location()
                         Profiles()
                         if (!remote && phoneChroot) {
-                            ai.antigem.ui.settings.chroot.ChrootRuntimeCard(
-                                selected = ubuntuPath, select = { ubuntuPath = it },
-                                onManage = { nav.open(SettingsRoute.Ubuntu(it)) },
-                                onInstalled = { ubuntuPath = it.path; saveFeedback = L.settings.connections.finish; saveIsError = false })
+                            Unit
                         } else if (!remote) {
                             val installer by LocalEnvironmentManager.installerState.collectAsState()
                             val startingState = remember(draft) { installer }
                             if (LocalSettingsReady.current && installer is ai.antigem.data.local.LocalInstallerState.Success && startingState !== installer && !dirty)
                                 LaunchedEffect(installer) { nav.drafts.remove(visit.editor) }
-                            ai.antigem.ui.settings.chroot.TermuxRuntimeCard(onInstall = { nav.guardedAction(install) })
+                            Unit
                             if (LocalEnvironmentManager.isTermuxInstalled(context) && !AuthPreferences.currentRemoteMode)
                                 DirectoryLinks(APP_RESET to Icons.Outlined.DeleteOutline, open = nav::open)
                         }
@@ -231,8 +225,7 @@ internal fun ServerPage(vm: ChatViewModel, nav: SettingsNavigation, visit: Setti
                             if (AuthPreferences.currentRemoteTunnel) {
                                 listOf(AuthPreferences.currentBridgeHttpUrl, AuthPreferences.currentHubUrl).forEach { url -> runCatching { java.net.URI(url).port }.getOrNull()?.let { add(it) } }
                             }
-                            add(ai.antigem.ui.browser.BrowserExtensionManager.instance.hostPort())
-                            add(ai.antigem.data.remote.AndroidLocalBridgeServer.instance.boundPort)
+                                                        add(ai.antigem.data.remote.AndroidLocalBridgeServer.instance.boundPort)
                         }
                         PortForwardsCard(subtle, reserved, forwards) { forwards = it }
                     }

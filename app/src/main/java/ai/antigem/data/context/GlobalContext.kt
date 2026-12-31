@@ -118,8 +118,7 @@ object GlobalContext {
         get() = when {
             AuthPreferences.pcOverride != null -> RunPlace.PC
             AuthPreferences.isRemoteEndpoint() -> RunPlace.SERVER
-            ai.antigem.data.local.chroot.ChrootManager.isActiveNow() -> RunPlace.CHROOT
-            else -> RunPlace.ANTIGEM
+                        else -> RunPlace.ANTIGEM
         }
 
     /** The bridge runs on this phone: AntiGem's built-in environment or the Ubuntu chroot. */
@@ -144,9 +143,8 @@ object GlobalContext {
                 append("- Root & phone access: the phone may be rooted (`su -c '…'`), connected to adb (`adb shell …`) or have Shizuku (`rish -c '…'`). Never use any of them on your own; only when the user asks you to.\n\n")
             }
             RunPlace.CHROOT -> {
-                val inst = ai.antigem.data.local.chroot.ChrootManager.activeInstallNow()
-                val user = inst?.user ?: "ubuntu"
-                append("- An Android phone, inside a rooted Ubuntu chroot (${inst?.os?.takeIf { it.isNotBlank() } ?: "Ubuntu"}): a normal glibc Ubuntu where apt, /tmp, /usr and /etc work. It shares Android's kernel and has no systemd (`systemctl` does not work): start services yourself.\n")
+                val user = "ubuntu"
+                append("- An Android phone, inside a rooted Ubuntu chroot (Ubuntu): a normal glibc Ubuntu where apt, /tmp, /usr and /etc work. It shares Android's kernel and has no systemd (`systemctl` does not work): start services yourself.\n")
                 append("- You run as user `$user` (home /home/$user). `sudo` (often without a password) gives root of the WHOLE PHONE, not only of Ubuntu.\n")
                 append("- Root: never use `sudo`, `su` or root on your own; only when the user asks you to. A task needs a package? Ask the user before running `sudo apt install <name>`.\n")
                 append("- Phone storage is /sdcard and USB drives are under /storage, when the user shared them into the chroot. Folders shared into the chroot are the phone's real folders: what you delete there is deleted on the phone.\n")

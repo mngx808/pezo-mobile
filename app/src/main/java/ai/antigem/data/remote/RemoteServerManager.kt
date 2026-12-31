@@ -104,7 +104,6 @@ object RemoteServerManager {
             while (isActive && isRemote) {
                 val s = control
                 if (s != null && s.isConnected) {
-                    appContext?.let { ctx -> runCatching { AdbTunnel.sync(ctx, s) } }
                     if (++tick % 3 == 0) runCatching { reconcileStatus() }
                     delay(4_000)
                     backoff = 3_000L
@@ -151,7 +150,6 @@ object RemoteServerManager {
         // a paired PC: its bridge token may have changed since (read over this login)
         if (AuthPreferences.pcOverride != null) ai.antigem.data.pc.PcConnect.afterConnect(s)
         _ssh.value = SshState(true, L.remote.serverManager.connectedToValue(AuthPreferences.pcOverride?.pcName ?: "${t.user}@${t.host}"))
-        AdbTunnel.onNewSession()
         syncTunnels(s)
         s
     } }
@@ -265,16 +263,6 @@ object RemoteServerManager {
             active += "port $remotePort not forwarded (${e.message?.take(60)})"
         }
 
-        // local: the app talks to the browser-plugin host that runs on the server
-        val hostPort = ai.antigem.ui.browser.BrowserExtensionManager.instance.hostPort()
-        try { s.delPortForwardingL("127.0.0.1", hostPort) } catch (_: Exception) {}
-        try {
-            s.setPortForwardingL("127.0.0.1", hostPort, "127.0.0.1", hostPort)
-            active += "phone 127.0.0.1:$hostPort → server :$hostPort (plugin host)"
-        } catch (e: Exception) {
-            Log.w(TAG, "Local forward $hostPort failed: ${e.message}")
-            active += "plugin host port $hostPort not forwarded (${e.message?.take(60)})"
-        }
         _tunnels.value = active
     }
 
@@ -871,106 +859,9 @@ object RemoteServerManager {
      * it through the local forward; the host reaches the phone's browser/MCP server through the reverse tunnel.
      * Throws a readable message when Node.js is missing on the server.
      */
-    suspend fun ensureExtensionHost(context: Context) = extLock.withLock { withContext(Dispatchers.IO) {
-        extensionHostReady = false
-        if (AuthPreferences.pcOverride != null) {
-            throw IllegalStateException(L.remote.serverManager.browserPluginsDontRunOnA)
-        }
-        appContext = context.applicationContext
-        val hostPort = ai.antigem.ui.browser.BrowserExtensionManager.instance.hostPort()
-        val mcpPort = AndroidLocalBridgeServer.DEFAULT_PORT
-        val s = session()
-
-        // Node.js: PATH of a non-interactive SSH login is short, so look in the usual places too
-        val findNode = "c=\$(command -v node 2>/dev/null); [ -x \"\$c\" ] && { echo \"\$c\"; exit 0; }; " +
-            "for c in \"\$HOME/.local/bin/node\" /usr/local/bin/node /usr/bin/node; do [ -x \"\$c\" ] && { echo \"\$c\"; exit 0; }; done; " +
-            "for c in \"\$HOME\"/.nvm/versions/node/*/bin/node; do [ -x \"\$c\" ] && last=\"\$c\"; done; [ -n \"\$last\" ] && echo \"\$last\"; true"
-        val node = exec(s, findNode, 15_000).second.lines().lastOrNull { it.startsWith("/") }?.trim()
-            ?: throw IllegalStateException(
-                "Node.js is not installed on the server. Browser plugins need Node.js 18 or newer there " +
-                    "(for example: sudo apt install nodejs, or install it with nvm for the SSH user)."
-            )
-        val version = exec(s, "${q(node)} --version", 10_000).second.trim()
-        val major = version.removePrefix("v").substringBefore('.').toIntOrNull() ?: 0
-        if (major < 18) throw IllegalStateException(L.remote.serverManager.nodeJsVersionOnTheServer(version))
-
-        val home = exec(s, "printf %s \"\$HOME\"").second.trim()
-        if (home.isBlank()) throw IllegalStateException(L.remote.serverManager.couldNotReadTheServersHome)
-        val base = "$home/.antigem"
-        val runtimeDir = "$base/browser-runtime"
-        val rootDir = "$base/browser-extensions"
-        exec(s, "mkdir -p ${q(runtimeDir)} ${q(rootDir)}")
-
-        // the phone tools key goes to a 0600 file (written every time: it may have been renewed in Settings); the host
-        // gets it in AGY_DEVICE_ID, so it is never in a command line other users on the server can see
-        writePrivateFile(s, tokenDir(home), DEVICE_KEY_FILE, LocalServerAuth.key(context).toByteArray())
-        val keyFile = "${tokenDir(home)}/$DEVICE_KEY_FILE"
-
-        // runtime files: upload what differs
-        _detail.value = L.remote.serverManager.installingTheBrowserPluginHost
-        val remoteHashes = exec(s, "cd ${q(runtimeDir)} 2>/dev/null && sha256sum *.mjs 2>/dev/null").second.lines()
-            .mapNotNull { l -> l.trim().split(Regex("\\s+")).takeIf { it.size >= 2 }?.let { it[1].removePrefix("*") to it[0] } }.toMap()
-        var changed = false
-        for (name in context.assets.list("browser-runtime").orEmpty().filter { it.endsWith(".mjs") }) {
-            val bytes = context.assets.open("browser-runtime/$name").use { it.readBytes() }
-            if (remoteHashes[name] != sha256Hex(bytes)) {
-                uploadBytes(s, bytes, "$runtimeDir/$name")
-                changed = true
-            }
-        }
-
-        // a host started by an older version has the key in its command line (--device-id): start it again
-        val oldArgv = exec(s, "pgrep -f ${q("[e]xtension-host.mjs --serve --port $hostPort .*--device-id")} >/dev/null 2>&1 && echo yes || echo no", 8_000)
-            .second.trim().endsWith("yes")
-        if (!changed && !oldArgv && extensionHostHealthy(s, node, hostPort, keyFile)) {
-            _detail.value = ""
-            syncTunnels(s)
-            extensionHostReady = true
-            return@withContext
-        }
-
-        // only the built-in plugins (--root) load as a whole at start; ~/extensions' plugins load one by one once the
-        // bridge says the user approved them (refreshExtensions)
-        val log = "$base/extension-host.log"
-        val core = buildString {
-            append(q(node)).append(" --experimental-vm-modules ").append(q("$runtimeDir/extension-host.mjs"))
-            append(" --serve --port ").append(hostPort)
-            append(" --root ").append(q(rootDir))
-            append(" --bridge-url http://127.0.0.1:").append(mcpPort)
-        }
-        _detail.value = L.remote.serverManager.startingTheBrowserPluginHost
-        val launch = """
-            tmux kill-session -t $EXT_TMUX 2>/dev/null
-            pids=${'$'}(pgrep -f '[e]xtension-host.mjs --serve --port $hostPort'); [ -n "${'$'}pids" ] && kill ${'$'}pids 2>/dev/null
-            [ "${'$'}(wc -c < ${q(log)} 2>/dev/null || echo 0)" -gt 2000000 ] && : > ${q(log)}
-            cd "${'$'}HOME"
-            if command -v tmux >/dev/null 2>&1; then
-              tmux new-session -d -s $EXT_TMUX ${q("sh -c " + q("${deviceKeyEnv(keyFile)}$core 2>&1 | tee -a ${q(log)}"))}
-            else
-              ${deviceKeyEnv(keyFile)}nohup setsid $core >> ${q(log)} 2>&1 < /dev/null &
-            fi
-            true
-        """.trimIndent()
-        val (code, out) = exec(s, launch, 20_000)
-        if (code != 0) throw IllegalStateException(L.remote.serverManager.couldNotStartTheBrowserPlugin(out))
-
-        var up = false
-        for (i in 0 until 60) {
-            if (extensionHostHealthy(s, node, hostPort, keyFile)) { up = true; break }
-            delay(500)
-        }
-        _detail.value = ""
-        if (!up) {
-            val tail = exec(s, "tail -n 12 ${q(log)} 2>/dev/null", 8_000).second
-            throw IllegalStateException(L.remote.serverManager.theBrowserPluginHostDidNot + if (tail.isNotBlank()) "\n$tail" else "")
-        }
-        syncTunnels(s)
-        extensionHostReady = true
-    } }
-
-    // ---------------------------------------------------------------------------------------------------------
-    // Log
-    // ---------------------------------------------------------------------------------------------------------
+    suspend fun ensureExtensionHost(context: Context) {
+        throw IllegalStateException("Browser extensions are removed in Pezo Mobile.")
+    }
 
     fun refreshLog(context: Context) {
         scope.launch {

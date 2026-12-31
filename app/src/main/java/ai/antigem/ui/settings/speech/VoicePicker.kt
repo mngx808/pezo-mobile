@@ -79,9 +79,6 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
     } else {
         VoiceInset {
             val example = p.voiceLabel.takeIf { it.isNotBlank() && it != p.voice } ?: when (provider) {
-                VoiceProvider.GOOGLE -> L.speech.googleHint
-                VoiceProvider.FISH -> L.speech.fishHint
-                VoiceProvider.ELEVEN -> L.speech.elevenHint
                 VoiceProvider.OPENAI -> L.speech.openaiHint
                 else -> null
             }
@@ -102,11 +99,11 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
 @Composable
 internal fun LanguageSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean) {
     var manual by remember { mutableStateOf(false) }
-    val short = p.provider == VoiceProvider.ELEVEN
+    val short = false
     val locale = Locale.getDefault()
     val options = remember(locale, short, p.language) {
         val codes = listOf(locale.toLanguageTag(), "en-US", "en-GB", "es-ES", "es-MX", "fr-FR", "de-DE", "hi-IN", "ne-NP", "bn-IN", "ur-PK",
-            "pt-BR", "it-IT", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "ar-SA", "ru-RU", "nl-NL", "tr-TR", "id-ID", "vi-VN")
+            "pt-BR", "it-IT", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "ar-EG", "ar-SA", "ru-RU", "nl-NL", "tr-TR", "id-ID", "vi-VN")
         val locales = codes.map { if (short) it.substringBefore('-') else it }
         (locales + p.language).filter { it.isNotBlank() }.distinct().map {
             it to Locale.forLanguageTag(it).displayName.ifBlank { it }
@@ -114,13 +111,12 @@ internal fun LanguageSelection(store: VoiceProfiles, p: VoiceProfile, chat: Bool
     }
     val default = when (p.provider) {
         VoiceProvider.DEVICE -> L.jarvis.settings.systemDefault
-        VoiceProvider.GOOGLE -> "${L.common.default} · ${Locale.US.displayName}"
         else -> L.speech.automatic
     }
     fun setLanguage(tag: String) {
         store.edit(p.provider) {
-            // On these engines the voice fixes the locale. A new locale must clear the old voice.
-            if (tag != it.language && it.provider in listOf(VoiceProvider.DEVICE, VoiceProvider.GOOGLE))
+            // On this engine the voice fixes the locale. A new locale must clear the old voice.
+            if (tag != it.language && it.provider == VoiceProvider.DEVICE)
                 it.copy(language = tag, voice = "", voiceLabel = "")
             else it.copy(language = tag)
         }
@@ -160,7 +156,7 @@ private fun VoiceBrowser(
     onDeviceLoaded: (List<SpeechVoice>) -> Unit, dismiss: () -> Unit, select: (SpeechVoice) -> Unit
 ) {
     val context = LocalContext.current
-    val remoteSearch = p.provider == VoiceProvider.FISH || p.provider == VoiceProvider.ELEVEN
+    val remoteSearch = false
     var query by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
     val mine = p.workspaceOnly

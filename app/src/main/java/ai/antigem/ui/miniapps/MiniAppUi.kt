@@ -90,7 +90,7 @@ object MiniAppShortcuts {
         val updated = stale.mapNotNull { s ->
             val app = MiniApps.find(context, s.id.removePrefix("miniapp:")) ?: return@mapNotNull null
             ShortcutInfoCompat.Builder(context, s.id).setShortLabel(app.name)
-                .setIcon(ai.antigem.data.homescreen.ShortcutIcons.icon(context, s.id) ?: IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
+                .setIcon(IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
                 .setIntent(MiniAppLaunchActivity.intent(context, app.id)).build()
         }
         ShortcutManagerCompat.updateShortcuts(context, updated)
@@ -101,17 +101,12 @@ object MiniAppShortcuts {
             Toast.makeText(context, L.miniapps.miniAppUi.thisLauncherCantAddShortcuts, Toast.LENGTH_SHORT).show(); return
         }
         val sid = "miniapp:${app.id}"
-        ai.antigem.data.homescreen.ShortcutIconPicker.ask(
-            context,
-            ai.antigem.data.homescreen.ShortcutIconPicker.Request(sid, app.name, { IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)) }) { c ->
-                val info = ShortcutInfoCompat.Builder(c, sid)
-                    .setShortLabel(app.name)
-                    .setIcon(ai.antigem.data.homescreen.ShortcutIcons.icon(c, sid) ?: IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
-                    .setIntent(MiniAppLaunchActivity.intent(c, app.id))
-                    .build()
-                ai.antigem.data.homescreen.HomeShortcuts.pin(c, info)
-            }
-        )
+        val info = ShortcutInfoCompat.Builder(context, sid)
+            .setShortLabel(app.name)
+            .setIcon(IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
+            .setIntent(MiniAppLaunchActivity.intent(context, app.id))
+            .build()
+        ShortcutManagerCompat.requestPinShortcut(context, info, null)
     }
 }
 

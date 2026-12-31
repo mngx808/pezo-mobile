@@ -36,10 +36,6 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/ws":
 		m.serveWS(w, r)
-	case path == "/voice/ws":
-		m.serveVoiceWS(w, r)
-	case path == "/voice/settings":
-		m.handleVoiceSettings(w, r)
 	case path == "/plugins/page" && r.Method == http.MethodPost:
 		m.handlePluginPage(w, r)
 	case path == "/rpc" && r.Method == http.MethodPost:

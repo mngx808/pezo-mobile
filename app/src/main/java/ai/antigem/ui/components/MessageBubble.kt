@@ -1297,7 +1297,7 @@ private fun UserMessageDocumentItem(
                             try {
                                 val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                 if (pdf) {
-                                    ai.antigem.ui.reader.PdfActivity.open(context, uri, attachment.name)
+                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                                     return@launch
                                 }
                                 val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -1336,7 +1336,7 @@ private fun UserMessageDocumentItem(
                         }
                         if (uri != null) {
                             if (pdf) {
-                                ai.antigem.ui.reader.PdfActivity.open(context, uri, attachment.name)
+                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                                 return@clickable
                             }
                             val intent = Intent(Intent.ACTION_VIEW).apply {

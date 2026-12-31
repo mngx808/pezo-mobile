@@ -115,7 +115,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val codexVoice = ai.antigem.data.jarvis.AndroidSpeechTranscriber(application)
 
     /** Local: on-device models run by the app (LiteRT-LM), plain chat without tools or app context. */
-    val localBackend = ai.antigem.data.agent.local.LocalChatBackend(application, viewModelScope, store)
+    val localBackend = ai.antigem.data.agent.RetiredLocalBackend()
 
     /** DeepSeek Harness: one `dsh` on the bridge for all its chats (installed by the bridge; any provider, custom ones too). */
     val dshPrefs = ai.antigem.data.agent.dsh.DshPreferences(application)
@@ -621,7 +621,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (current?.id == id && current.agent == agent) return true
         if (agent !in enabledAgents.value) {
             ai.antigem.ui.components.AppToastHelper.showToast(
-                L.chat.viewModel.agentlabelIsTurnedOffTurnIt(ai.antigem.data.homescreen.HomeIcons.agentLabel(agent)),
+                L.chat.viewModel.agentlabelIsTurnedOffTurnIt(ai.antigem.data.navigation.PezoLinks.agentLabel(agent)),
                 ai.antigem.ui.components.ChatToastType.INFO
             )
             return false
@@ -648,7 +648,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun openChatFromOutside(id: String, agent: AgentKind) {
         if (agent !in enabledAgents.value) {
             ai.antigem.ui.components.AppToastHelper.showToast(
-                L.chat.viewModel.agentlabelIsTurnedOffTurnIt(ai.antigem.data.homescreen.HomeIcons.agentLabel(agent)),
+                L.chat.viewModel.agentlabelIsTurnedOffTurnIt(ai.antigem.data.navigation.PezoLinks.agentLabel(agent)),
                 ai.antigem.ui.components.ChatToastType.INFO
             )
             return
@@ -678,7 +678,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val usable = agent?.takeIf { it in enabledAgents.value }
             if (agent != null && usable == null) {
                 ai.antigem.ui.components.AppToastHelper.showToast(
-                    L.chat.viewModel.agentlabelIsTurnedOffStartingA(ai.antigem.data.homescreen.HomeIcons.agentLabel(agent)),
+                    L.chat.viewModel.agentlabelIsTurnedOffStartingA(ai.antigem.data.navigation.PezoLinks.agentLabel(agent)),
                     ai.antigem.ui.components.ChatToastType.INFO
                 )
             }
@@ -771,8 +771,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // Agent memory: its history file goes too (memories it saved stay)
         ai.antigem.data.memory.MemorySync.onChatDeleted(id)
         // its home-screen shortcut is greyed out, and it leaves the app icon's menu
-        ai.antigem.data.homescreen.HomeShortcuts.onChatDeleted(getApplication(), id)
-        // its kept newest part (shown while a chat opened before loads) goes too, in memory and on disk
+                // its kept newest part (shown while a chat opened before loads) goes too, in memory and on disk
         ChatTails.forget(id)
     }
     fun forkConversation(id: String) {
@@ -2635,7 +2634,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             ) == ai.antigem.data.agent.codex.CodexState.READY
             AgentKind.OPENCODE -> openCodeBackend.state.value == ai.antigem.data.agent.opencode.OpenCodeState.READY
             AgentKind.DSH -> dshBackend.state.value == ai.antigem.data.agent.dsh.DshState.READY
-            AgentKind.LOCAL -> localBackend.state.value == ai.antigem.data.agent.local.LocalState.READY
+            AgentKind.LOCAL -> false
         }
         // A running reply can be interrupted only once the agent identifies the turn.
         // Keep the reason alongside the gate that blocked it so the arrow explains the same snapshot.

@@ -1,12 +1,9 @@
 package ai.antigem.ui.onboarding
 
-import ai.antigem.analytics.Consent
-import ai.antigem.data.analytics.AndroidAnalytics
 import ai.antigem.data.local.LocalEnvironmentManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import ai.antigem.data.preferences.TerminalLauncherManager
-import ai.antigem.data.updater.AppUpdateInfo
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
 import ai.antigem.theme.EtaSurface
@@ -80,7 +77,7 @@ private const val TOTAL_STEPS = 5
 @Composable
 fun OnboardingHost(
     viewModel: ChatViewModel,
-    updateInfo: AppUpdateInfo?,
+    updateInfo: Any?,
     onOpenUpdate: () -> Unit,
     onFinished: (FirstSetup.Linux?) -> Unit
 ) {
@@ -88,9 +85,7 @@ fun OnboardingHost(
     val scope = rememberCoroutineScope()
     val prefs = viewModel.authPreferences
 
-    val analytics = remember { AndroidAnalytics.get(context) }
-    val analyticsState = analytics?.state?.collectAsState()?.value
-    val needsChoice = analyticsState?.record?.consent == Consent.UNDECIDED
+    val needsChoice = false
     var step by remember { mutableStateOf(resumeStep(context)) }
     var forward by remember { mutableStateOf(true) }
     var linux by remember { mutableStateOf(FirstSetup.linux) }
@@ -204,7 +199,7 @@ fun OnboardingHost(
                                 onNext = { go(if (needsChoice) SetupStep.PRIVACY else SetupStep.PERMISSIONS) }
                             )
 
-                            SetupStep.PRIVACY -> if (analytics != null) AnalyticsStep(analytics)
+                            SetupStep.PRIVACY -> Unit
 
                             SetupStep.PERMISSIONS -> PermissionsStep {
                                 // as when the old permissions screen closed: the background service may run now
@@ -290,7 +285,7 @@ fun OnboardingHost(
 }
 
 private fun titleOf(step: SetupStep): String = when (step) {
-    SetupStep.PRIVACY -> L.analytics.title
+    SetupStep.PRIVACY -> ""
     SetupStep.PERMISSIONS -> L.common.permissions
     SetupStep.LINUX -> L.onboarding.host.titleLinux
     SetupStep.SERVER -> L.onboarding.host.titleServer

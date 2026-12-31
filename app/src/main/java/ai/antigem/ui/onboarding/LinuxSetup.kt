@@ -239,15 +239,6 @@ internal fun LinuxSetupStep(
         LocalEnvironmentManager.launchInstall(context, authPreferences, request)
     }
 
-    if (showChrootSetup) {
-        ai.antigem.ui.settings.chroot.ChrootSetupDialog(
-            onDismiss = { showChrootSetup = false },
-            onDone = {
-                showChrootSetup = false
-                readyAs = FirstSetup.Linux.CHROOT
-            }
-        )
-    }
 
     val state = installerState
     if (terminalOpen) PackageTerminal(state, authPreferences) { terminalOpen = false }

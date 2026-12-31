@@ -1,7 +1,6 @@
 package ai.antigem.data.debug
 
 import ai.antigem.data.preferences.AuthPreferences
-import ai.antigem.data.updater.BetaUpdates
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
@@ -50,7 +49,7 @@ object DeveloperOptions {
             enabled = p.getBoolean(KEY_ENABLED, false)
             // Preserve only an active opt-in. A parked developer setting was inactive.
             if (p.contains(KEY_ALWAYS_BETA)) {
-                BetaUpdates.migrateAlways(context, enabled && p.getBoolean(KEY_ALWAYS_BETA, false))
+                // Beta updates removed in Pezo Mobile
                 p.edit().remove(KEY_ALWAYS_BETA).apply()
             }
             prefs = p

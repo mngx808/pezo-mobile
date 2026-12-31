@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.antigem.i18n.L
-import ai.antigem.ui.browser.BrowserSessionManager
 
 /**
  * Opens [url] inside AntiGem's built-in browser and switches to the Browser view.
@@ -57,14 +56,9 @@ fun openUrlInBuiltInBrowser(
     onNavigateToBrowser: () -> Unit
 ) {
     runCatching {
-        val manager = BrowserSessionManager.instance
-        manager.ensureInitialized(context.applicationContext)
-        val activeUrl = manager.getActiveTab()?.url
-        val openInNewTab = !activeUrl.isNullOrBlank()
-        manager.openUrl(url, newTab = openInNewTab)
-        onNavigateToBrowser()
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }.onFailure { e ->
-        Log.e("ChatUrlOpener", "Failed to open URL in built-in browser: $url", e)
+        Log.e("ChatUrlOpener", "Failed to open URL externally: $url", e)
         AppToastHelper.showToast(e.message ?: url, ChatToastType.ERROR)
     }
 }

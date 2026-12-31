@@ -1,7 +1,6 @@
 package ai.antigem.data.agent.agy
 
 import ai.antigem.data.local.LocalEnvironmentManager
-import ai.antigem.data.local.chroot.ChrootManager
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.AgyAccounts
 import ai.antigem.data.remote.services.AgyAuthService
@@ -68,7 +67,7 @@ object AgyProvider {
     }
 
     fun local() = ::prefs.isInitialized && !AuthPreferences.isRemoteEndpoint() &&
-        (!prefs.isChrootModeSync() || !ChrootManager.isActiveNow())
+        true
 
     fun supported() = local() && prefs.getAgyBridgeBinaryPathSync().trim()
         .ifBlank { AuthPreferences.DEFAULT_BRIDGE_BINARY_PATH } == AuthPreferences.DEFAULT_BRIDGE_BINARY_PATH
