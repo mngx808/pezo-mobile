@@ -217,51 +217,61 @@ fun JarvisQuickSettings(onClose: () -> Unit, floating: Boolean = false) {
                     Icon(Icons.Filled.Close, L.common.close, tint = Color.White.copy(alpha = 0.7f))
                 }
             }
+            var showAdvanced by remember { mutableStateOf(false) }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
                 QsHint(L.jarvis.quickSettings.appliesFromTheNextTimeThe)
-                QsTitle(L.jarvis.quickSettings.sending)
-                QsChoice(listOf("manual" to L.jarvis.quickSettings.manualSendPhrase, "auto" to L.jarvis.quickSettings.autoWhenIPause), if (auto) "auto" else "manual") { P.autoSend.set(it == "auto") }
-                QsHint(if (auto) L.jarvis.quickSettings.whatYouSayIsSentAfter
-                else L.jarvis.quickSettings.nothingIsSentWhileYouThink)
-                QsSlider(L.jarvis.quickSettings.pauseBeforeSending, silence / 1000f, 0.6f..4f, L.queue.seconds("%.1f".format(silence / 1000f))) { P.silenceMs.set((it * 1000).toInt()) }
-                QsChoice(listOf("smart" to L.jarvis.quickSettings.smartPause, "pause" to L.jarvis.quickSettings.exactPause), if (sendMode == "pause") "pause" else "smart") { P.sendMode.set(it) }
-                QsHint(if (sendMode == "pause") L.jarvis.quickSettings.alwaysExactlyThisPause else L.jarvis.quickSettings.longerWhenYouSoundUnfinishedAnd)
-                Text(L.jarvis.quickSettings.answersToJarvisQuestions, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                QsChoice(listOf("same" to L.jarvis.quickSettings.likeEverythingElse, "auto" to L.jarvis.quickSettings.sendOnPause), answers) { P.answerSend.set(it) }
-
-                QsTitle(L.jarvis.quickSettings.afterJarvisSpeaks)
-                QsChoice(listOf("auto" to L.jarvis.quickSettings.listenWhenItAsks, "always" to L.jarvis.quickSettings.alwaysListen, "never" to L.jarvis.quickSettings.dontListen), listenAfter) { P.listenAfter.set(it) }
-                if (listenAfter != "never") QsSlider(L.jarvis.quickSettings.waitForMyReply, follow.toFloat(), 2f..30f, L.queue.seconds(follow)) { P.followUpSeconds.set(Math.round(it)) }
 
                 QsTitle(L.common.voice)
                 QsChoice(listOf("speak" to L.jarvis.quickSettings.speaking, "quiet" to L.jarvis.quickSettings.quietShowText), if (quiet) "quiet" else "speak") { P.quietMode.set(it == "quiet") }
                 QsSlider(L.common.speed, rate, 0.5f..2f, L.settings.assistants.speedValue("%.1f".format(rate))) { P.ttsRate.set((Math.round(it * 20) / 20f)) }
 
-                QsTitle(L.jarvis.quickSettings.handsFree)
-                QsChoice(listOf("off" to L.common.off, "on" to L.jarvis.quickSettings.onMicStaysReady), if (handsFree) "on" else "off") { JarvisController.setHandsFree(it == "on") }
-                QsChoice(listOf("push" to L.jarvis.quickSettings.wakeWithButton, "phrase" to L.jarvis.quickSettings.wakePhrase), if (hotword == "phrase") "phrase" else "push") { P.hotword.set(it) }
-                QsChoice(listOf("always" to L.jarvis.quickSettings.screenAlwaysOn, "active" to L.jarvis.quickSettings.onWhileActive, "off" to L.jarvis.quickSettings.canSleep), screen) { P.keepScreenOn.set(it) }
+                QsTitle(L.jarvis.quickSettings.sending)
+                QsChoice(listOf("manual" to L.jarvis.quickSettings.manualSendPhrase, "auto" to L.jarvis.quickSettings.autoWhenIPause), if (auto) "auto" else "manual") { P.autoSend.set(it == "auto") }
+                QsHint(if (auto) L.jarvis.quickSettings.whatYouSayIsSentAfter
+                else L.jarvis.quickSettings.nothingIsSentWhileYouThink)
 
-                QsTitle(L.jarvis.quickSettings.whenITalkWhileJarvisWorks)
-                QsChoice(listOf("queue" to L.jarvis.quickSettings.waitForIt, "interrupt" to L.jarvis.quickSettings.interruptIt, "smart" to L.jarvis.quickSettings.onlyMyInterruptPhrases), busy) { P.busyBehavior.set(it) }
+                Spacer(Modifier.height(10.dp))
+                QsLink(if (showAdvanced) "Hide advanced options" else "More voice options") {
+                    showAdvanced = !showAdvanced
+                }
 
-                QsTitle(L.jarvis.quickSettings.quickRowInThePanel)
-                QsHint(L.jarvis.quickSettings.tapToShowOrHideA)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    QuickSwitch.entries.forEach { q ->
-                        val on = q in pins
-                        Box(Modifier.settingsFocusRing().toggleable(value = on, role = Role.Checkbox) {
-                            val next = if (on) pins - q else pins + q
-                            P.quickPins.set(next.joinToString(",") { it.id })
-                        }.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                            val shape = RoundedCornerShape(18.dp)
-                            val ink = if (on) Color.White else Color.White.copy(alpha = .7f)
-                            Row(Modifier.background(if (on) Cyan.copy(alpha = .16f) else Color.White.copy(alpha = .04f), shape)
-                                .border(1.dp, if (on) Cyan.copy(alpha = .6f) else Color.White.copy(alpha = .15f), shape)
-                                .padding(horizontal = 11.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (on) Icons.Filled.Check else Icons.Filled.Add, null, Modifier.size(14.dp), tint = ink)
-                                Text(q.title, color = ink, fontSize = 12.sp)
+                if (showAdvanced) {
+                    QsSlider(L.jarvis.quickSettings.pauseBeforeSending, silence / 1000f, 0.6f..4f, L.queue.seconds("%.1f".format(silence / 1000f))) { P.silenceMs.set((it * 1000).toInt()) }
+                    QsChoice(listOf("smart" to L.jarvis.quickSettings.smartPause, "pause" to L.jarvis.quickSettings.exactPause), if (sendMode == "pause") "pause" else "smart") { P.sendMode.set(it) }
+                    QsHint(if (sendMode == "pause") L.jarvis.quickSettings.alwaysExactlyThisPause else L.jarvis.quickSettings.longerWhenYouSoundUnfinishedAnd)
+                    Text(L.jarvis.quickSettings.answersToJarvisQuestions, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    QsChoice(listOf("same" to L.jarvis.quickSettings.likeEverythingElse, "auto" to L.jarvis.quickSettings.sendOnPause), answers) { P.answerSend.set(it) }
+
+                    QsTitle(L.jarvis.quickSettings.afterJarvisSpeaks)
+                    QsChoice(listOf("auto" to L.jarvis.quickSettings.listenWhenItAsks, "always" to L.jarvis.quickSettings.alwaysListen, "never" to L.jarvis.quickSettings.dontListen), listenAfter) { P.listenAfter.set(it) }
+                    if (listenAfter != "never") QsSlider(L.jarvis.quickSettings.waitForMyReply, follow.toFloat(), 2f..30f, L.queue.seconds(follow)) { P.followUpSeconds.set(Math.round(it)) }
+
+                    QsTitle(L.jarvis.quickSettings.handsFree)
+                    QsChoice(listOf("off" to L.common.off, "on" to L.jarvis.quickSettings.onMicStaysReady), if (handsFree) "on" else "off") { JarvisController.setHandsFree(it == "on") }
+                    QsChoice(listOf("push" to L.jarvis.quickSettings.wakeWithButton, "phrase" to L.jarvis.quickSettings.wakePhrase), if (hotword == "phrase") "phrase" else "push") { P.hotword.set(it) }
+                    QsChoice(listOf("always" to L.jarvis.quickSettings.screenAlwaysOn, "active" to L.jarvis.quickSettings.onWhileActive, "off" to L.jarvis.quickSettings.canSleep), screen) { P.keepScreenOn.set(it) }
+
+                    QsTitle(L.jarvis.quickSettings.whenITalkWhileJarvisWorks)
+                    QsChoice(listOf("queue" to L.jarvis.quickSettings.waitForIt, "interrupt" to L.jarvis.quickSettings.interruptIt, "smart" to L.jarvis.quickSettings.onlyMyInterruptPhrases), busy) { P.busyBehavior.set(it) }
+
+                    QsTitle(L.jarvis.quickSettings.quickRowInThePanel)
+                    QsHint(L.jarvis.quickSettings.tapToShowOrHideA)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        QuickSwitch.entries.forEach { q ->
+                            val on = q in pins
+                            Box(Modifier.settingsFocusRing().toggleable(value = on, role = Role.Checkbox) {
+                                val next = if (on) pins - q else pins + q
+                                P.quickPins.set(next.joinToString(",") { it.id })
+                            }.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                                val shape = RoundedCornerShape(18.dp)
+                                val ink = if (on) Color.White else Color.White.copy(alpha = .7f)
+                                Row(Modifier.background(if (on) Cyan.copy(alpha = .16f) else Color.White.copy(alpha = .04f), shape)
+                                    .border(1.dp, if (on) Cyan.copy(alpha = .6f) else Color.White.copy(alpha = .15f), shape)
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (on) Icons.Filled.Check else Icons.Filled.Add, null, Modifier.size(14.dp), tint = ink)
+                                    Text(q.title, color = ink, fontSize = 12.sp)
+                                }
                             }
                         }
                     }

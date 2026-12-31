@@ -13,7 +13,10 @@ import ai.antigem.ui.settings.navigationGroup
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +30,11 @@ internal fun SettingsHome(access: SettingsAvailability, open: (SettingsSection) 
     val icons = SettingsHomeIcons
     fun row(section: SettingsSection, icon: ImageVector, tint: Color, title: String = section.title) =
         SettingsRowItem(icon, tint, title, id = section.name) { open(section) }
+    val pezo = listOf(
+        row(LOCAL_RUNTIME, Icons.Outlined.Key, amber),
+        row(LOCAL_MODELS, Icons.Outlined.Extension, blue),
+        row(LOCAL_DEFAULTS, Icons.Outlined.Terminal, green)
+    )
     val personal = listOf(
         row(APPEARANCE, icons.Appearance, green),
         row(CHAT_NAVIGATION, icons.Chat, blue),
@@ -57,6 +65,7 @@ internal fun SettingsHome(access: SettingsAvailability, open: (SettingsSection) 
             ThemeCard(orange) { open(THEMES) }
             Spacer(Modifier.height(SettingsGap))
         }
+        navigationGroup("pezo", pezo, card)
         navigationGroup("personal", personal, card)
         navigationGroup("ai", ai, card)
         navigationGroup("workspace", workspace, card)

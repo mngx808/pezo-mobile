@@ -931,10 +931,53 @@ fun FileExplorer(
                     Button(onClick = { ai.antigem.data.local.TermuxStorageSetupManager.requestStoragePermission(context) }) { Text(L.common.allow) }
                 }
                 !loaded && loadError == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.semantics { contentDescription = L.common.loading }) }
-                !loaded -> EmptyState(Icons.Outlined.CloudOff, L.files.fileExplorer.filesAreNotAvailable, loadError ?: "") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { scope.launch { loadError = null; load(path, null) } }) { Text(L.common.retry) }
-                        OutlinedButton(onClick = { scope.launch { loadError = null; load("~", null) } }) { Text(L.files.fileExplorer.goHome) }
+                !loaded -> {
+                    var showLinuxSetup by remember { mutableStateOf(false) }
+                    val needsLinux = side == ExplorerSide.BRIDGE &&
+                        !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode &&
+                        !ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)
+                    EmptyState(
+                        Icons.Outlined.CloudOff,
+                        if (needsLinux) "Linux tools not installed yet" else L.files.fileExplorer.filesAreNotAvailable,
+                        if (needsLinux) "Install the optional Linux base (~35 MB) for workspace & CLI files, or browse your phone storage right away." else (loadError ?: "")
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (needsLinux) {
+                                    Button(onClick = { showLinuxSetup = true }) { Text("Install Linux (~35 MB)") }
+                                } else {
+                                    Button(onClick = { scope.launch { loadError = null; load(path, null) } }) { Text(L.common.retry) }
+                                }
+                                if (side == ExplorerSide.BRIDGE) {
+                                    OutlinedButton(onClick = {
+                                        side = ExplorerSide.PHONE
+                                        loadError = null
+                                        scope.launch { load("/storage/emulated/0", null) }
+                                    }) { Text("Phone Files") }
+                                } else {
+                                    OutlinedButton(onClick = { scope.launch { loadError = null; load("~", null) } }) { Text(L.files.fileExplorer.goHome) }
+                                }
+                            }
+                            if (needsLinux) {
+                                TextButton(onClick = { scope.launch { loadError = null; load(path, null) } }) {
+                                    Text(L.common.retry)
+                                }
+                            }
+                        }
+                    }
+                    if (showLinuxSetup) {
+                        ai.antigem.ui.settings.LocalToolsInstallDialog(
+                            onInstalled = {
+                                showLinuxSetup = false
+                                loadError = null
+                                ai.antigem.data.local.LocalServerManager.startServer(context)
+                                scope.launch { load("~", null) }
+                            },
+                            onDismiss = { showLinuxSetup = false }
+                        )
                     }
                 }
                 searching && deep && deepLoading && deepResults == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -1,12 +1,13 @@
 {
-  "version_code": 202,
-  "version_name": "2.0.2",
+  "version_code": 203,
+  "version_name": "2.0.3",
   "min_supported_version_code": 1,
   "changelog": [
-    "Fixed Android package installation on 16 KB page-size & strict OEM devices by restoring modern uncompressed 16 KB-aligned native libs (extractNativeLibs=false)",
-    "Shipped 16 KB-aligned MIT Rust Pezo Core as assets/bin/pezo_core.xz extracted atomically on startup (matching agy_ide_bridge.xz)",
-    "Switched to native Android Gradle Plugin 9.5.1 release alignment & V1+V2 signing with backdated cert validity",
-    "Includes Egyptian/English Edge Neural TTS, SQLite Neural Memory, Safety Gate Attention approvals, optional Termux with Thermal & RAM Guard, and custom Pezo mascot"
+    "Restored lightweight, privacy-hardened built-in Browser (WebView with Ask Pezo integration, no third-party cookies, no file URI access)",
+    "Fixed Pezo default chat sending (removed offline queue block) and added 1-tap Add API Key & Linux/OpenCode setup card on New Chat",
+    "Surfaced API Keys & Providers, MCP Hub & Store, and Linux/CLI Agents directly at the top of Settings",
+    "Added 1-tap Linux base (~35 MB) installer when starting OpenCode/CLI agents or opening Files before Termux is installed, plus direct Phone Files browsing",
+    "Simplified Jarvis Quick Settings (collapsible advanced options) and fixed Pezo mascot overlay z-order so it never covers controls"
   ],
   "is_critical": false
 }

@@ -278,7 +278,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(requestedMode) {
                 val requested = requestedMode ?: return@LaunchedEffect
                 val mode = AppViewMode.entries.find { it.name == requested }
-                if (mode != null && mode != AppViewMode.NETWORK && mode != AppViewMode.BROWSER) {
+                if (mode != null && mode != AppViewMode.NETWORK) {
                     nav.open(mode)
                 }
                 chatViewModel.requestedViewMode.compareAndSet(requested, null)
@@ -722,7 +722,27 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     val tabs = if (LocalBottomSpace.current > 0.dp) embeddedNavigation else null
                                     CompositionLocalProvider(LocalEmbeddedNavigation provides tabs) {
-                                        Unit
+                                        ai.antigem.ui.browser.PezoBrowserScreen(
+                                            isVisible = visibleMode == AppViewMode.BROWSER,
+                                            onAskPezo = { url, title ->
+                                                nav.rememberMainChat()
+                                                nav.open(AppViewMode.CHAT)
+                                                nav.drawer.closeForChat()
+                                                ai.antigem.ui.teams.TeamsNav.closeMainChat()
+                                                val agent = if (ai.antigem.domain.model.AgentKind.LOCAL in chatViewModel.enabledAgents.value) {
+                                                    ai.antigem.domain.model.AgentKind.LOCAL
+                                                } else {
+                                                    chatViewModel.newChatAgent.value
+                                                }
+                                                chatViewModel.startNewChat(agent)
+                                                val id = chatViewModel.currentConversation.value?.id
+                                                if (id != null) {
+                                                    val label = title.takeIf { it.isNotBlank() && it != "Browser" }?.let { " ($it)" }.orEmpty()
+                                                    chatViewModel.stageShare(agent, id, emptyList(), "Summarize this page$label: $url")
+                                                }
+                                            },
+                                            onClose = { if (history.activeMode == AppViewMode.BROWSER) nav.back(visitId) }
+                                        )
                                     }
                                 }
 
@@ -1115,6 +1135,16 @@ class MainActivity : ComponentActivity() {
                                     ai.antigem.ui.teams.TeamsNav.closeMainChat()
                                 }
 
+                                // The floating pet (Pezo and friends: drag/fling, tap, double-tap, long-press menu; reacts to the
+                                // agent working). Rendered beneath JarvisOverlay and modal dialogs so it never covers controls.
+                                ai.antigem.ui.components.PetOverlay(
+                                    prefs = chatViewModel.authPreferences,
+                                    agentWorking = chatViewModel.isCurrentChatActivelyRunning,
+                                    onOpenSettings = {
+                                        nav.settings(SettingsSection.PETS)
+                                    }
+                                )
+
                                 // Jarvis: voice orb (only when Jarvis is turned on in Settings)
                                 ai.antigem.ui.jarvis.JarvisOverlay()
 
@@ -1142,16 +1172,6 @@ class MainActivity : ComponentActivity() {
                                         onClick = { showNetworkInspectorDialog = true }
                                     )
                                 }
-
-                                // The floating pet (Gemmy and friends: drag/fling, tap, double-tap, long-press menu; reacts to the
-                                // agent working). Shown after its one-time intro was answered and while on in Settings → Pets.
-                                ai.antigem.ui.components.PetOverlay(
-                                    prefs = chatViewModel.authPreferences,
-                                    agentWorking = chatViewModel.isCurrentChatActivelyRunning,
-                                    onOpenSettings = {
-                                        nav.settings(SettingsSection.PETS)
-                                    }
-                                )
 
                                 // another chat needs you or has finished: a small banner at the top
                                 ai.antigem.ui.attention.AttentionBanner()

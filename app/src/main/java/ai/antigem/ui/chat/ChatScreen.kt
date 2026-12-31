@@ -383,8 +383,8 @@ fun ChatScreen(
     val isClaudeChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.CLAUDE
     val isOpenCodeChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.OPENCODE
     val isCodexChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.CODEX
-    /** An on-device chat (the app runs the model itself: no server, tools or app context). */
-    val isLocalChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.LOCAL
+    /** Pezo Core chat (default local Rust engine on 127.0.0.1:7420; no Linux/Termux required). */
+    val isLocalChat = (currentConv?.agent ?: newChatAgent) == ai.antigem.domain.model.AgentKind.LOCAL
     /** A DeepSeek Harness chat (inside the content lambdas use ai.antigem.ui.dsh.isDshChatOnScreen(): capture limit). */
     val isDshChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.DSH
     /** The chat on screen is Antigravity's (its hub, bridge banners and sign-in apply). */
@@ -767,8 +767,12 @@ fun ChatScreen(
     val serverRestarting = serverStatus is ai.antigem.data.local.LocalServerStatus.Starting ||
         serverStatus is ai.antigem.data.local.LocalServerStatus.Stopping
     val restartLocalServer = {
-        ai.antigem.ui.components.AppToastHelper.showToast(if (AuthPreferences.currentRemoteMode) L.chat.screen.restartingTheServerOverSsh else L.chat.screen.restartingTheLocalServer, ai.antigem.ui.components.ChatToastType.INFO)
-        ai.antigem.data.local.LocalServerManager.restartServer(context)
+        if (!AuthPreferences.currentRemoteMode && !LocalEnvironmentManager.isInstalled(context)) {
+            showLocalToolsInstallDialog = true
+        } else {
+            ai.antigem.ui.components.AppToastHelper.showToast(if (AuthPreferences.currentRemoteMode) L.chat.screen.restartingTheServerOverSsh else L.chat.screen.restartingTheLocalServer, ai.antigem.ui.components.ChatToastType.INFO)
+            ai.antigem.data.local.LocalServerManager.restartServer(context)
+        }
     }
     val recheckClaude = {
         ai.antigem.ui.components.AppToastHelper.showToast(L.chat.screen.checkingClaudeCode, ai.antigem.ui.components.ChatToastType.INFO)
@@ -779,8 +783,12 @@ fun ChatScreen(
         ai.antigem.ui.agents.agyNotInstalled(systemConnectionState, agyCliInfo)
     // installs right away; Settings → Antigravity → Account & CLI shows the progress (the hub starts when it is done)
     val installAgy = {
-        ai.antigem.data.remote.BridgeInfo.installAgy()
-        navigation.settings(SettingsLaunch(SettingsSection.AGY_CLI))
+        if (!AuthPreferences.currentRemoteMode && !LocalEnvironmentManager.isInstalled(context)) {
+            showLocalToolsInstallDialog = true
+        } else {
+            ai.antigem.data.remote.BridgeInfo.installAgy()
+            navigation.settings(SettingsLaunch(SettingsSection.AGY_CLI))
+        }
     }
     val remoteDisconnected = AuthPreferences.isRemoteEndpoint() &&
         systemConnectionState is ai.antigem.data.remote.SystemConnectionState.Offline && hubStatus.status != "stopped"
@@ -831,10 +839,14 @@ fun ChatScreen(
             state = openCodeState,
             status = openCodeStatus,
             serverRestarting = serverRestarting,
-            // installs right away; Settings → OpenCode shows the progress
+            // installs right away; prompts Linux base setup first if Termux isn't installed yet
             onSetup = {
-                viewModel.openCodeBackend.startCliJob("install")
-                navigation.settings(SettingsLaunch(SettingsRoute.OpenCode(ai.antigem.ui.opencode.OpenCodeSettingsPage.SERVER)))
+                if (!AuthPreferences.currentRemoteMode && !LocalEnvironmentManager.isInstalled(context)) {
+                    showLocalToolsInstallDialog = true
+                } else {
+                    viewModel.openCodeBackend.startCliJob("install")
+                    navigation.settings(SettingsLaunch(SettingsRoute.OpenCode(ai.antigem.ui.opencode.OpenCodeSettingsPage.SERVER)))
+                }
             },
             onRestartServer = restartLocalServer,
             onRetry = { viewModel.openCodeBackend.retryConnections() }
@@ -3106,33 +3118,86 @@ fun ChatScreen(
                                     } else openClaudeSetup()
                                 }
                             )
+                        } else if (isLocalChat) {
+                            val pezoEmptyState by viewModel.localBackend.state.collectAsState()
+                            val pezoCoreError by ai.antigem.data.pezo.PezoForegroundService.lastError.collectAsState()
+                            when (pezoEmptyState) {
+                                ai.antigem.data.agent.pezo.PezoRuntimeState.READY -> {
+                                    if (minHeight >= 124.dp || !isFreshNewChat) {
+                                        Text(
+                                            text = L.chat.screen.whatAreWeBuilding,
+                                            fontSize = 22.sp,
+                                            lineHeight = 28.sp,
+                                            letterSpacing = (-0.55).sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.semantics { heading() }
+                                        )
+                                    }
+                                }
+                                ai.antigem.data.agent.pezo.PezoRuntimeState.NO_MODEL -> {
+                                    ai.antigem.ui.agents.AgentSetupPrompt(
+                                        agent = ai.antigem.domain.model.AgentKind.LOCAL,
+                                        title = "Add an API Key to start chatting",
+                                        message = "Pezo Core is ready on 127.0.0.1:7420. Add a Gemini, NVIDIA NIM, Groq, OpenCode, or OpenAI key to chat right away — no Linux download required.",
+                                        statusColor = QuotaGreen,
+                                        actionLabel = "Add API Key",
+                                        onAction = { navigation.settings(SettingsLaunch(SettingsSection.LOCAL_RUNTIME)) },
+                                        secondaryLabel = "Linux / OpenCode Setup",
+                                        onSecondary = { navigation.settings(SettingsLaunch(SettingsSection.LOCAL_DEFAULTS)) }
+                                    )
+                                }
+                                else -> {
+                                    ai.antigem.ui.agents.AgentSetupPrompt(
+                                        agent = ai.antigem.domain.model.AgentKind.LOCAL,
+                                        title = if (pezoEmptyState == ai.antigem.data.agent.pezo.PezoRuntimeState.OFFLINE) "Pezo Core is offline" else "Starting Pezo Core...",
+                                        message = pezoCoreError ?: "Starting local Rust engine on 127.0.0.1:7420...",
+                                        actionLabel = "Retry Core",
+                                        onAction = { viewModel.localBackend.retryConnections() },
+                                        secondaryLabel = "API Keys",
+                                        onSecondary = { navigation.settings(SettingsLaunch(SettingsSection.LOCAL_RUNTIME)) }
+                                    )
+                                }
+                            }
                         } else if (isClaudeChat && claudeChatState != ClaudeStatus.READY) {
                             ai.antigem.ui.claude.ClaudeStatusPrompt(
                                 state = claudeChatState,
                                 error = claudeStatusError,
                                 onSignIn = { showClaudeLogin = true },
                                 onSetup = openClaudeSetup,
-                                onRestartServer = { ai.antigem.data.local.LocalServerManager.restartServer(context) },
+                                onRestartServer = restartLocalServer,
                                 onRetry = { viewModel.claudeAccount.refreshStatus() },
                                 onServerLogs = { showLocalServerOutputDialog = true },
                                 serverStarting = serverRestarting
                             )
                         } else if (isOpenCodeChat && openCodeState != ai.antigem.data.agent.opencode.OpenCodeState.READY) {
+                            val openCodeNeedsLinux = !AuthPreferences.currentRemoteMode &&
+                                !LocalEnvironmentManager.isInstalled(context)
                             ai.antigem.ui.agents.AgentSetupPrompt(
                                 agent = ai.antigem.domain.model.AgentKind.OPENCODE,
-                                title = when (openCodeState) {
-                                    ai.antigem.data.agent.opencode.OpenCodeState.CHECKING -> L.chat.screen.startingOpencode
-                                    ai.antigem.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> L.chat.screen.opencodeIsNotInstalled
+                                title = when {
+                                    openCodeNeedsLinux -> "Install Linux base for OpenCode"
+                                    openCodeState == ai.antigem.data.agent.opencode.OpenCodeState.CHECKING -> L.chat.screen.startingOpencode
+                                    openCodeState == ai.antigem.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> L.chat.screen.opencodeIsNotInstalled
                                     else -> L.chat.screen.opencodeIsUnavailable
                                 },
-                                message = if (openCodeState == ai.antigem.data.agent.opencode.OpenCodeState.CHECKING)
-                                    L.chat.screen.waitingForTheServerToCome
-                                else openCodeEntry?.detail ?: openCodeState.label,
+                                message = when {
+                                    openCodeNeedsLinux -> "OpenCode runs inside the optional Linux base (~35 MB). Tap below to install it once, or switch to Pezo to chat with your API key right away."
+                                    openCodeState == ai.antigem.data.agent.opencode.OpenCodeState.CHECKING -> L.chat.screen.waitingForTheServerToCome
+                                    else -> openCodeEntry?.detail ?: openCodeState.label
+                                },
                                 statusColor = openCodeEntry?.color,
-                                actionLabel = openCodeEntry?.action?.label,
-                                onAction = { openCodeEntry?.action?.onClick?.invoke() },
-                                secondaryLabel = if (openCodeState == ai.antigem.data.agent.opencode.OpenCodeState.CHECKING) null else L.common.serverLogs,
-                                onSecondary = { showLocalServerOutputDialog = true }
+                                actionLabel = if (openCodeNeedsLinux) "Install Linux (~35 MB)" else openCodeEntry?.action?.label,
+                                onAction = {
+                                    if (openCodeNeedsLinux) showLocalToolsInstallDialog = true
+                                    else openCodeEntry?.action?.onClick?.invoke()
+                                },
+                                secondaryLabel = if (openCodeNeedsLinux) "API Keys (Pezo)" else if (openCodeState == ai.antigem.data.agent.opencode.OpenCodeState.CHECKING) null else L.common.serverLogs,
+                                onSecondary = {
+                                    if (openCodeNeedsLinux) navigation.settings(SettingsLaunch(SettingsSection.LOCAL_RUNTIME))
+                                    else showLocalServerOutputDialog = true
+                                }
                             )
                         } else if (isCodexChat && codexState != ai.antigem.data.agent.codex.CodexState.READY) {
                             ai.antigem.ui.agents.AgentSetupPrompt(
@@ -3181,7 +3246,7 @@ fun ChatScreen(
                                     onAction = agyEntry?.action?.onClick ?: openAgyProvider
                                 )
                             }
-                        } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
+                        } else when (if (isLocalChat || isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
                             ai.antigem.data.remote.SystemStatus.CHECKING_AUTH -> {
                                 ai.antigem.ui.components.NewChatCheckingAuthPromptCard()
                             }

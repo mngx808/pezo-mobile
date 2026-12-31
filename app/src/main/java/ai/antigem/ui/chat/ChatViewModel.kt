@@ -171,7 +171,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val before = enabledAgents.value
         val firstChoice = !hasChosenAgents.value
         agentPrefs.setEnabled(agents)
-        if (newChatAgent.value !in agents) claudePrefs.setNewChatAgent(if (AgentKind.AGY in agents) AgentKind.AGY else agents.first())
+        if (newChatAgent.value !in agents) claudePrefs.setNewChatAgent(if (AgentKind.LOCAL in agents) AgentKind.LOCAL else agents.first())
         if (AgentKind.CLAUDE in agents) {
             claudeBackend.start()
             claudeAccount.refreshStatus()
@@ -421,7 +421,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun startNewChat(useSharedDraft: Boolean = true) = startNewChat(
         newChatAgent.value.takeIf { it in enabledAgents.value }
-            ?: if (AgentKind.AGY in enabledAgents.value) AgentKind.AGY else enabledAgents.value.firstOrNull() ?: AgentKind.AGY,
+            ?: if (AgentKind.LOCAL in enabledAgents.value) AgentKind.LOCAL else enabledAgents.value.firstOrNull() ?: AgentKind.LOCAL,
         useSharedDraft = useSharedDraft
     )
 
@@ -2633,7 +2633,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             ) == ai.antigem.data.agent.codex.CodexState.READY
             AgentKind.OPENCODE -> openCodeBackend.state.value == ai.antigem.data.agent.opencode.OpenCodeState.READY
             AgentKind.DSH -> dshBackend.state.value == ai.antigem.data.agent.dsh.DshState.READY
-            AgentKind.LOCAL -> false
+            AgentKind.LOCAL -> localBackend.state.value == ai.antigem.data.agent.pezo.PezoRuntimeState.READY
         }
         // A running reply can be interrupted only once the agent identifies the turn.
         // Keep the reason alongside the gate that blocked it so the arrow explains the same snapshot.

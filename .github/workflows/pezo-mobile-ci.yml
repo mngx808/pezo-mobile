@@ -136,14 +136,14 @@ jobs:
           ./gradlew :app:assembleRelease -Pabi=arm64 --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx6144m -XX:+UseG1GC -Dfile.encoding=UTF-8" --no-daemon --stacktrace
           SRC_APK="$(ls app/build/outputs/apk/release/*-release.apk | head -n 1)"
           echo "Built signed release APK: ${SRC_APK}"
-          cp "${SRC_APK}" Pezo-Mobile-v2.0.2-arm64.apk
-          ls -lh Pezo-Mobile-v2.0.2-arm64.apk
+          cp "${SRC_APK}" Pezo-Mobile-v2.0.3-arm64.apk
+          ls -lh Pezo-Mobile-v2.0.3-arm64.apk
 
       - name: Verify APK integrity, 16 KB alignment, signatures, and manifest
         run: |
           set -euo pipefail
           BUILD_TOOLS="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
-          APK="Pezo-Mobile-v2.0.2-arm64.apk"
+          APK="Pezo-Mobile-v2.0.3-arm64.apk"
 
           echo "=== 1. ZIP integrity ==="
           unzip -tq "${APK}"
@@ -161,7 +161,7 @@ jobs:
           BADGING="$("${BUILD_TOOLS}/aapt2" dump badging "${APK}")"
           echo "${BADGING}" | head -n 30
           echo "${BADGING}" | grep -q "package: name='ai.pezodev'"
-          echo "${BADGING}" | grep -q "versionName='2.0.2'"
+          echo "${BADGING}" | grep -q "versionName='2.0.3'"
           echo "${BADGING}" | grep -q "application-label:'Pezo'"
           echo "${BADGING}" | grep -q "launchable-activity: name='ai.antigem.MainActivity'"
           echo "${BADGING}" | grep -q "minSdkVersion:'24'"
@@ -171,7 +171,7 @@ jobs:
           echo "=== 5. Pezo Core asset & 16 KB native lib verification ==="
           python3 - <<'PY'
           import struct, zipfile
-          apk = "Pezo-Mobile-v2.0.2-arm64.apk"
+          apk = "Pezo-Mobile-v2.0.3-arm64.apk"
           data = open(apk, "rb").read()
           with zipfile.ZipFile(apk) as z:
               names = z.namelist()
@@ -208,7 +208,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pezo-mobile-arm64-apk
-          path: Pezo-Mobile-v2.0.2-arm64.apk
+          path: Pezo-Mobile-v2.0.3-arm64.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -218,7 +218,7 @@ jobs:
           SIGNING_READY: ${{ steps.signing.outputs.ready }}
         run: |
           set -euo pipefail
-          APK="Pezo-Mobile-v2.0.2-arm64.apk"
+          APK="Pezo-Mobile-v2.0.3-arm64.apk"
           SHA="$(sha256sum "${APK}" | awk '{print $1}')"
           SIZE="$(ls -lh "${APK}" | awk '{print $5}')"
           if [ "${SIGNING_READY}" = "true" ]; then
@@ -226,7 +226,7 @@ jobs:
           else
             SIGN_NOTE="R8-optimized Release ARM64 APK (native AGP 16 KB aligned, v1 + v2, backdated cert). Add signing secrets later for persistent key upgrades."
           fi
-          NOTES=$(printf "%s\n\n**Install directly — do NOT unzip/extract this file!**\nTap the downloaded \`.apk\` file on Android to install directly.\n\n- Package ID: \`ai.pezodev\`\n- Version: \`2.0.2\` (code \`202\`)\n- Size: %s\n- SHA-256: \`%s\`\n- Verified with: \`unzip -tq\`, \`zipalign -c -P 16 4\`, \`apksigner\` (v1+v2), \`aapt2 dump badging\`, and 16 KB ELF/ZIP audit.\n" "${SIGN_NOTE}" "${SIZE}" "${SHA}")
+          NOTES=$(printf "%s\n\n**Install directly — do NOT unzip/extract this file!**\nTap the downloaded \`.apk\` file on Android to install directly.\n\n- Package ID: \`ai.pezodev\`\n- Version: \`2.0.3\` (code \`203\`)\n- Size: %s\n- SHA-256: \`%s\`\n- Verified with: \`unzip -tq\`, \`zipalign -c -P 16 4\`, \`apksigner\` (v1+v2), \`aapt2 dump badging\`, and 16 KB ELF/ZIP audit.\n" "${SIGN_NOTE}" "${SIZE}" "${SHA}")
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" "${APK}" --clobber
             gh release edit "${GITHUB_REF_NAME}" --title "Pezo Mobile ${GITHUB_REF_NAME}" --notes "${NOTES}" --latest
