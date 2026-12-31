@@ -40,6 +40,7 @@ jobs:
       - name: Verify Go bridge
         working-directory: agy_ide_bridge
         run: |
+          cp ../version.json pkg/buildinfo/version.json
           go mod tidy
           go vet ./...
           go test ./...
