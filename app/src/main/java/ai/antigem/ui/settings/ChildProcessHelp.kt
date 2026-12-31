@@ -23,8 +23,8 @@ internal fun ChildProcessHelp(open: (SettingsSection) -> Unit, x11: Boolean = fa
     ConnectionCard {
         SearchableSetting(
             SettingsSection.BATTERY,
-            t.children,
-            hint = t.childGuide,
+            L.settings.power.children,
+            hint = L.settings.power.childGuide,
             keywords = "phantom processes killed signal 9 terminal"
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -36,7 +36,7 @@ internal fun ChildProcessHelp(open: (SettingsSection) -> Unit, x11: Boolean = fa
         Hint(t.childGuide)
         SearchableSetting(
             SettingsSection.BATTERY,
-            t.openDeveloper,
+            L.settings.power.openDeveloper,
             keywords = "disable child process restrictions developer options"
         ) {
             TextButton({ BatteryAccess.openDeveloperOptions(context) }, enabled = enabled) {
