@@ -140,6 +140,7 @@ func byID(list []map[string]interface{}, id string) map[string]interface{} {
 func TestFetchModelsDetectsCapabilities(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PEZO_FETCH_MODELS_DEV", "1")
 	catalogHits := 0
 	catSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		catalogHits++
