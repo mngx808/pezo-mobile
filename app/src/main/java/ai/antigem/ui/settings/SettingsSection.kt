@@ -145,10 +145,10 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     CODEX({ L.common.codex }, { L.settings.dialog.accountCliUsageLimitsPermissionsMcp }),
     /** One Codex page (which one: the agent page enum). */
     CODEX_PAGE({ L.common.codex }, { L.settings.dialog.accountCliUsageLimitsPermissionsMcp }),
-    LOCAL_RUNTIME({ "API Keys & Providers" }, { "Gemini, NVIDIA NIM, Groq, OpenCode & OpenAI keys" }),
-    LOCAL_MODELS({ "MCP Hub & Store" }, { "Curated MCP tools & local bridge integrations" }),
-    LOCAL_DEFAULTS({ "Linux & CLI Agents" }, { "On-demand Termux, OpenCode, Claude, Codex & Thermal Guard" }),
-    LOCAL({ "Pezo Core" }, { "API keys, MCP tools & on-demand Linux CLI agents" }),
+    LOCAL_RUNTIME({ L.local.modelsPage.runtime }, { L.local.modelsPage.theGpuIsMuchFasterIf }),
+    LOCAL_MODELS({ L.local.modelsPage.models }, { L.local.modelsPage.downloadedModelsShowInTheModel }),
+    LOCAL_DEFAULTS({ L.settings.agents.defaults }, { L.local.chatUi.temperatureTopKAndTopP }),
+    LOCAL({ L.common.onDevice }, { L.settings.dialog.modelsOnThisPhonesGpuChat }),
     DSH({ L.common.deepseekHarness }, { L.settings.dialog.installProvidersAndKeysMcpServers }),
     /** One DeepSeek Harness page (which one: the agent page enum). */
     DSH_PAGE({ L.common.deepseekHarness }, { L.settings.dialog.installProvidersAndKeysMcpServers }),

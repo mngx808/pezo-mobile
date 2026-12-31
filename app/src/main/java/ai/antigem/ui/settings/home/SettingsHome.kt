@@ -31,9 +31,9 @@ internal fun SettingsHome(access: SettingsAvailability, open: (SettingsSection) 
     fun row(section: SettingsSection, icon: ImageVector, tint: Color, title: String = section.title) =
         SettingsRowItem(icon, tint, title, id = section.name) { open(section) }
     val pezo = listOf(
-        row(LOCAL_RUNTIME, Icons.Outlined.Key, amber),
-        row(LOCAL_MODELS, Icons.Outlined.Extension, blue),
-        row(LOCAL_DEFAULTS, Icons.Outlined.Terminal, green)
+        row(LOCAL_RUNTIME, Icons.Outlined.Key, amber, "API Keys & Providers"),
+        row(LOCAL_MODELS, Icons.Outlined.Extension, blue, "MCP Hub & Store"),
+        row(LOCAL_DEFAULTS, Icons.Outlined.Terminal, green, "Linux & CLI Agents")
     )
     val personal = listOf(
         row(APPEARANCE, icons.Appearance, green),
