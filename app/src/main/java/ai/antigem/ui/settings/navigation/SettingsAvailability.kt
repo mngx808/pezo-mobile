@@ -38,7 +38,6 @@ internal data class SettingsAvailability(
         SettingsSection.EGM_REPORTS, SettingsSection.EGM_INSTRUCTIONS,
         SettingsSection.HOME_SCREEN, SettingsSection.HOME_WIDGETS, SettingsSection.HOME_LOOK,
         SettingsSection.HOME_CHATS, SettingsSection.HOME_MENU, SettingsSection.HOME_SCRIPTS, SettingsSection.HOME_SECURITY,
-        SettingsSection.LOCAL, SettingsSection.LOCAL_RUNTIME, SettingsSection.LOCAL_MODELS, SettingsSection.LOCAL_DEFAULTS,
         SettingsSection.UBUNTU_CHROOT, SettingsSection.UBUNTU_SESSION, SettingsSection.UBUNTU_STORAGE,
         SettingsSection.UBUNTU_NETWORK, SettingsSection.UBUNTU_PACKAGES, SettingsSection.UBUNTU_BACKUP,
         SettingsSection.UBUNTU_MAINTENANCE,

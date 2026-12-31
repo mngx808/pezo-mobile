@@ -38,7 +38,7 @@ fun AgentKind.label(): String = when (this) {
     AgentKind.CLAUDE -> L.common.claudeCode
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.CODEX -> L.common.codex
-    AgentKind.LOCAL -> L.common.onDevice
+    AgentKind.LOCAL -> "Pezo"
     AgentKind.DSH -> L.common.deepseekHarness
 }
 

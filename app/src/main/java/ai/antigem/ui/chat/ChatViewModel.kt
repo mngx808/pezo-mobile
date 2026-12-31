@@ -115,7 +115,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val codexVoice = ai.antigem.data.jarvis.AndroidSpeechTranscriber(application)
 
     /** Local: on-device models run by the app (LiteRT-LM), plain chat without tools or app context. */
-    val localBackend = ai.antigem.data.agent.RetiredLocalBackend()
+    val localBackend = ai.antigem.data.agent.pezo.PezoChatBackend(application, viewModelScope)
 
     /** DeepSeek Harness: one `dsh` on the bridge for all its chats (installed by the bridge; any provider, custom ones too). */
     val dshPrefs = ai.antigem.data.agent.dsh.DshPreferences(application)

@@ -272,6 +272,23 @@ object AttentionHub {
     /** Answered with approve / deny buttons (an approval, or a plan review: approve or keep planning). */
     fun isYesNo(item: Item): Boolean = item.kind == APPROVAL || item.kind == PLAN
 
+    private var pezoAnswerHandler: (suspend (chatId: String, itemId: String, action: String, message: String?) -> Result<Unit>)? = null
+    private var pezoReplyHandler: (suspend (chatId: String, text: String) -> Result<Unit>)? = null
+
+    fun registerPezoHandlers(
+        onAnswer: suspend (chatId: String, itemId: String, action: String, message: String?) -> Result<Unit>,
+        onReply: suspend (chatId: String, text: String) -> Result<Unit>,
+    ) {
+        pezoAnswerHandler = onAnswer
+        pezoReplyHandler = onReply
+    }
+
+    fun publishPezoState(state: ChatState) {
+        scope.launch {
+            _chats.value = _chats.value + (state.id to state)
+        }
+    }
+
     /** Approves, denies or answers [itemId] of [chatId]. [action]: "approve", "deny" or "answer" (with [answer]). */
     suspend fun answer(
         chatId: String, itemId: String, action: String, answer: String? = null, message: String? = null,
@@ -281,7 +298,10 @@ object AttentionHub {
         val gone = Result.failure<Unit>(IllegalStateException("This request is no longer waiting."))
         val c = _chats.value[chatId]
         val agent = c?.agent ?: agentHint ?: return gone
-        val result = if (agent == AgentKind.AGY) {
+        val result = if (agent == AgentKind.LOCAL) {
+            val handler = pezoAnswerHandler ?: return Result.failure(IllegalStateException("Pezo Core is not attached."))
+            handler(chatId, itemId, action, message)
+        } else if (agent == AgentKind.AGY) {
             val item = c?.waiting?.find { it.id == itemId } ?: return gone
             if (item.kind != APPROVAL) return Result.failure(IllegalStateException("Open the chat to answer this question."))
             val allow = action == "approve"
@@ -316,6 +336,10 @@ object AttentionHub {
 
     /** Sends [text] to the chat as the user's next message (the chat need not be open). */
     suspend fun reply(chatId: String, text: String): Result<Unit> {
+        if (_chats.value[chatId]?.agent == AgentKind.LOCAL) {
+            val handler = pezoReplyHandler ?: return Result.failure(IllegalStateException("Open Pezo first."))
+            return handler(chatId, text)
+        }
         if (!ai.antigem.data.jarvis.JarvisController.isAttached) return Result.failure(IllegalStateException("Open AntiGem first."))
         return ai.antigem.data.jarvis.JarvisDriver.send(chatId, text)
     }

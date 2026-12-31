@@ -98,3 +98,7 @@ chat_issue.md
 /website/
 # Pinned UI reference for docs/eta_ui_guide
 /.references/Eta/
+# Pezo Core (MIT isolated binary built in CI)
+pezo-core-workspace/target/
+app/src/main/jniLibs/arm64-v8a/libpezo_core.so
+app/src/main/assets/pezo/mcp_catalog.json

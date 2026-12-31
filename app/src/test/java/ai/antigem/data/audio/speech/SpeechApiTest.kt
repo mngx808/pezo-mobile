@@ -22,6 +22,13 @@ class SpeechApiTest {
         assertEquals("https://api.openai.com/v1/audio/speech", openai.url.toString())
         assertEquals(JsonPrimitive("tts-1"), openai.payload()["model"])
         assertEquals(JsonPrimitive("alloy"), openai.payload()["voice"])
+
+        val pezo = request(VoiceProfile(VoiceProvider.PEZO_EDGE), text = "أهلاً بيك", speed = 1.25f, key = "")
+        assertEquals("http://127.0.0.1:7420/voice/tts", pezo.url.toString())
+        assertNull(pezo.header("Authorization"))
+        assertEquals(JsonPrimitive("ar-EG-SalmaNeural"), pezo.payload()["voice"])
+        assertEquals(JsonPrimitive("+25%"), pezo.payload()["rate"])
+        assertEquals(JsonPrimitive(false), pezo.payload()["return_base64"])
     }
 
     @Test fun customSubstitutionsAreTypedEscapedAndNeverRecursive() {

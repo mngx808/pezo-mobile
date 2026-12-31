@@ -37,6 +37,7 @@ internal fun ReadAloudSettings() {
 }
 
 internal val VoiceProvider.title: String get() = when (this) {
+    VoiceProvider.PEZO_EDGE -> "Pezo Edge Neural (Egyptian/EN)"
     VoiceProvider.DEVICE -> L.jarvis.settings.thisDevice
     VoiceProvider.OPENAI -> L.settings.targets.openAi
     VoiceProvider.CUSTOM -> L.speech.custom
@@ -101,7 +102,7 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
         }
     }
     key(provider) {
-        if (p.online) SettingsCardRow {
+        if (p.online && provider != VoiceProvider.PEZO_EDGE) SettingsCardRow {
             if (custom || provider == VoiceProvider.OPENAI) {
                 VoiceInset {
                     val modifier = if (custom) {

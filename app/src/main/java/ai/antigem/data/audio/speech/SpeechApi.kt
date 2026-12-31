@@ -50,9 +50,11 @@ internal object SpeechApi {
             throw SpeechFailure(SpeechProblem.URL)
         if (profile.keyOrigin.isNotBlank() && origin != profile.keyOrigin) throw SpeechFailure(SpeechProblem.KEY)
         val builder = Request.Builder().url(url)
-        if (key.isBlank() && profile.provider != VoiceProvider.CUSTOM) throw SpeechFailure(SpeechProblem.KEY)
+        if (key.isBlank() && profile.provider != VoiceProvider.CUSTOM && profile.provider != VoiceProvider.PEZO_EDGE)
+            throw SpeechFailure(SpeechProblem.KEY)
         try {
             when (profile.provider) {
+                VoiceProvider.PEZO_EDGE -> Unit
                 VoiceProvider.CUSTOM -> if (key.isNotBlank()) {
                     val header = profile.authHeader.trim()
                     require(header.matches(Regex("[A-Za-z0-9_-]+")) &&
@@ -72,6 +74,17 @@ internal object SpeechApi {
         val voice = p.voice.trim()
         var url = p.endpoint.toHttpUrl()
         val body = when (p.provider) {
+            VoiceProvider.PEZO_EDGE -> {
+                val pct = Math.round((rate.coerceIn(0.5f, 2f) - 1f) * 100f)
+                val rateStr = if (pct >= 0) "+$pct%" else "$pct%"
+                buildJsonObject {
+                    put("text", text)
+                    put("voice", voice.ifBlank { p.modelId.ifBlank { "ar-EG-SalmaNeural" } })
+                    put("rate", rateStr)
+                    put("pitch", "+0Hz")
+                    put("return_base64", false)
+                }
+            }
             VoiceProvider.DEVICE -> error("Device speech has no HTTP request")
             VoiceProvider.OPENAI -> buildJsonObject {
                 put("model", p.modelId)

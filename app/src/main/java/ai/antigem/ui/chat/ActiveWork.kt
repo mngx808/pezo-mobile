@@ -41,12 +41,12 @@ internal data class ActiveWork(
                 AgentKind.OPENCODE -> t.opencodeIsWorkingInNames(names)
                 AgentKind.CODEX -> t.codexIsWorkingInNames(names)
                 AgentKind.DSH -> t.deepseekHarnessIsWorkingInNames(names)
-                AgentKind.LOCAL -> L.settings.power.local
+                AgentKind.LOCAL -> "Pezo is working"
             })
         }
         if (members.isNotEmpty()) add(L.settings.power.teamWorking(members.size))
         if (reading != null) add(L.components.readAloud.readAloud)
-        if (local) add(L.settings.power.local)
+        if (local) add("Pezo is working")
         if (tasks.isNotEmpty()) add(t.aJarvisTaskIsRunning)
     }
 }

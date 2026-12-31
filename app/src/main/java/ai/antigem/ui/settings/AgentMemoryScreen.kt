@@ -125,6 +125,112 @@ internal fun AgentMemoryScreen(open: (SettingsSection) -> Unit) {
             SettingsSection.MEMORY_LIST to Icons.Outlined.Memory,
             SettingsSection.AGENT_HISTORY to Icons.Outlined.History, open = open
         )
+        Spacer(Modifier.height(12.dp))
+        PezoNeuralMemoryCard()
+    }
+}
+
+@Composable
+private fun PezoNeuralMemoryCard() {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var nodes by remember { mutableStateOf<List<ai.antigem.data.pezo.PezoMemoryNode>>(emptyList()) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var showAdd by remember { mutableStateOf(false) }
+
+    fun load(q: String = query) {
+        scope.launch {
+            loading = true
+            val res = if (q.isBlank()) {
+                ai.antigem.data.pezo.PezoApiClient.listMemoryNodes(30)
+            } else {
+                ai.antigem.data.pezo.PezoApiClient.recallMemory(q.trim(), 15)
+            }
+            res.onSuccess { nodes = it; status = null }
+                .onFailure { status = it.message ?: "Pezo Core offline" }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { load("") }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = ai.antigem.ui.settings.components.settingsCardColor(),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Memory, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Text("Pezo Neural Memory (SQLite)", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { showAdd = true }) { Text("Add") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Recall memory") },
+                    singleLine = true,
+                )
+                Button(onClick = { load(query) }, enabled = !loading) { Text("Search") }
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            status?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (!loading && nodes.isEmpty() && status == null) {
+                Text("No neural memory nodes yet.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            nodes.forEach { node ->
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "${node.title} (${node.kind})",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        node.content,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAdd) {
+        var title by remember { mutableStateOf("") }
+        var content by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAdd = false },
+            title = { Text("Add Neural Memory") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(content, { content = it }, label = { Text("Content") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = title.isNotBlank() && content.isNotBlank(),
+                    onClick = {
+                        showAdd = false
+                        scope.launch {
+                            ai.antigem.data.pezo.PezoApiClient.addMemoryNode("lesson", title.trim(), content.trim())
+                                .onSuccess { load(query) }
+                                .onFailure { status = it.message }
+                        }
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } },
+        )
     }
 }
 

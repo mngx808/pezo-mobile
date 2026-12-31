@@ -1,7 +1,7 @@
 package ai.antigem.ui.settings.agents
 
 import ai.antigem.data.context.GlobalContext
-import ai.antigem.data.agent.RetiredLocalState as LocalState
+import ai.antigem.data.agent.pezo.PezoRuntimeState as LocalState
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
 import ai.antigem.ui.agents.AgentStatusEntry
@@ -96,9 +96,9 @@ internal fun AgentDirectory(
             AgentKind.DSH
         }
         LOCAL -> {
-            child(Icons.Outlined.Memory, LOCAL_RUNTIME)
-            child(Icons.Outlined.Download, LOCAL_MODELS)
-            child(Icons.Outlined.Tune, LOCAL_DEFAULTS)
+            link(Icons.Outlined.Key, SettingsRoute.of(LOCAL_RUNTIME), "API Keys & Obscura")
+            link(Icons.Outlined.Hub, SettingsRoute.of(LOCAL_MODELS), "MCP Hub & Store")
+            link(Icons.Outlined.Tune, SettingsRoute.of(LOCAL_DEFAULTS), "CLI Agents & Thermal Guard")
             AgentKind.LOCAL
         }
         ANTIGRAVITY -> {

@@ -2534,6 +2534,42 @@ fun ChatScreen(
                     onRunCommand = { showCloudRunCommand = true }
                 )
             }
+
+            if ((currentConv?.agent ?: newChatAgent) == AgentKind.LOCAL) {
+                val pezoThinking by viewModel.localBackend.thinkingEffort.collectAsState()
+                val pezoHealthy by ai.antigem.data.pezo.PezoForegroundService.isHealthy.collectAsState()
+                val pezoState by viewModel.localBackend.state.collectAsState()
+                var thinkingMenu by remember { mutableStateOf(false) }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box {
+                        AssistChip(
+                            onClick = { thinkingMenu = true },
+                            label = { Text("Thinking: ${pezoThinking.replaceFirstChar(Char::uppercase)}") }
+                        )
+                        DropdownMenu(expanded = thinkingMenu, onDismissRequest = { thinkingMenu = false }) {
+                            ai.antigem.data.agent.pezo.PezoChatBackend.THINKING_LEVELS.forEach { level ->
+                                DropdownMenuItem(
+                                    text = { Text(level.replaceFirstChar(Char::uppercase)) },
+                                    onClick = {
+                                        viewModel.localBackend.selectThinking(level)
+                                        thinkingMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (!pezoHealthy || pezoState == ai.antigem.data.agent.pezo.PezoRuntimeState.NO_MODEL) {
+                        AssistChip(
+                            onClick = { navigation.settings(SettingsLaunch(SettingsSection.LOCAL_RUNTIME)) },
+                            label = { Text(if (!pezoHealthy) "Core starting..." else "Add API Key") }
+                        )
+                    }
+                }
+            }
         }
 
         // a subagent's chat can only be read: a note instead of the input
@@ -2546,6 +2582,8 @@ fun ChatScreen(
     }
 
     val chatFooter: @Composable ColumnScope.() -> Unit = {
+        val pezoActive = (currentConv?.agent ?: newChatAgent) == AgentKind.LOCAL
+        val pezoHealthy by ai.antigem.data.pezo.PezoForegroundService.isHealthy.collectAsState()
         if (isReadOnlyChat) {
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), content = chatAccessories)
             EmbeddedTabs(AppViewMode.CHAT, Modifier.padding(
@@ -2559,11 +2597,12 @@ fun ChatScreen(
             agent = currentConv?.agent ?: newChatAgent,
             isOnline = if (isAgyChat && (isReconnecting || agyReadFailed)) false
                 else if (isAgyChat && customAgy) systemConnectionState.isReady && enabledModels.isNotEmpty() && currentConv?.isCloud != true
-                else if (false) false
+                else if (pezoActive) pezoHealthy
                 else if (ai.antigem.ui.dsh.isDshChatOnScreen()) !ai.antigem.ui.dsh.dshStateOnScreen().isBlocking
                 else if (isCodexChat) codexState != ai.antigem.data.agent.codex.CodexState.OFFLINE && codexState != ai.antigem.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.antigem.data.agent.codex.CodexState.DISABLED && codexState != ai.antigem.data.agent.codex.CodexState.OUTDATED
                 else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
             isAuth = when {
+                pezoActive -> true
                 needsApiModel || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
                 isCodexChat -> codexState != CodexState.SIGNED_OUT
                 isClaudeChat -> !claudeChatState.needsSignIn
@@ -2572,7 +2611,7 @@ fun ChatScreen(
             needsApiModel = needsApiModel,
             offlineMessage = if (isAgyChat && isReconnecting) L.chat.screen.reconnectingToAntigravity
             else if (isAgyChat && agyReadFailed) L.chat.screen.antigravityDisconnected
-            else if (false) ""
+            else if (pezoActive) "Starting Pezo Core on 127.0.0.1:7420..."
             else if (ai.antigem.ui.dsh.isDshChatOnScreen()) when (ai.antigem.ui.dsh.dshStateOnScreen()) {
                 ai.antigem.data.agent.dsh.DshState.NOT_INSTALLED -> L.chat.screen.dshIsNotInstalledOnThe
                 ai.antigem.data.agent.dsh.DshState.DISABLED, ai.antigem.data.agent.dsh.DshState.OUTDATED -> L.chat.screen.restartTheServerToUseDsh
@@ -3631,6 +3670,32 @@ fun ChatScreen(
                 viewModel.openCodeBackend,
                 onDismiss = dismiss
             )
+        } else if ((currentConv?.agent ?: newChatAgent) == AgentKind.LOCAL) {
+            val pezoModels by viewModel.localBackend.availableModels.collectAsState()
+            val pezoSelected by viewModel.localBackend.selectedModelId.collectAsState()
+            val pezoRefreshing by viewModel.localBackend.isRefreshingModels.collectAsState()
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pezo Models", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    TextButton(enabled = !pezoRefreshing, onClick = { viewModel.localBackend.refreshModels() }) {
+                        Text(if (pezoRefreshing) "Refreshing..." else "Refresh")
+                    }
+                }
+                pezoModels.forEach { m ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(m.displayName, fontWeight = if (m.id == pezoSelected) FontWeight.Bold else FontWeight.Normal)
+                                if (m.description.isNotBlank()) Text(m.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
+                        onClick = {
+                            viewModel.localBackend.selectModel(m.id)
+                            dismiss()
+                        }
+                    )
+                }
+            }
         } else {
             AgyModelPicker(
                 selectedModelId = selectedModelId,

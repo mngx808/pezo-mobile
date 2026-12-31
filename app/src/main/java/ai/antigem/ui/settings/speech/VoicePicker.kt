@@ -79,13 +79,14 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
     } else {
         VoiceInset {
             val example = p.voiceLabel.takeIf { it.isNotBlank() && it != p.voice } ?: when (provider) {
+                VoiceProvider.PEZO_EDGE -> "ar-EG-SalmaNeural / ar-EG-ShakirNeural / en-US-AriaNeural"
                 VoiceProvider.OPENAI -> L.speech.openaiHint
                 else -> null
             }
             SettingsField(L.common.voice, p.voice, tag.fillMaxWidth(), example = example) { value ->
                 store.edit(provider) { it.copy(voice = value, voiceLabel = "") }
             }
-            if (provider != VoiceProvider.CUSTOM) {
+            if (provider != VoiceProvider.CUSTOM && provider != VoiceProvider.PEZO_EDGE) {
                 val browse = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.browse, keywords = "load voices catalog")
                     else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.browse, keywords = "load voices catalog")
                 TextButton({ browsing = true }, browse.heightIn(min = 48.dp)) { Text(L.speech.browse) }

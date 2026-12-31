@@ -14,12 +14,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @Serializable
 internal enum class VoiceProvider(val id: String, val models: List<String> = emptyList()) {
+    PEZO_EDGE("pezo_edge", listOf("ar-EG-SalmaNeural", "ar-EG-ShakirNeural", "en-US-AriaNeural", "en-US-GuyNeural")),
     DEVICE("android"),
     OPENAI("openai", listOf("tts-1", "tts-1-hd", "gpt-4o-mini-tts")),
     CUSTOM("custom");
 
     companion object {
-        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: DEVICE
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: PEZO_EDGE
     }
 }
 
@@ -49,6 +50,7 @@ internal data class VoiceProfile(
     val hasPitch get() = provider == VoiceProvider.DEVICE
     val hasBitrate get() = provider == VoiceProvider.CUSTOM
     val endpoint get() = when (provider) {
+        VoiceProvider.PEZO_EDGE -> "http://127.0.0.1:7420/voice/tts"
         VoiceProvider.DEVICE -> ""
         VoiceProvider.OPENAI -> url.trim().trimEnd('/').ifBlank { "https://api.openai.com/v1" } + "/audio/speech"
         VoiceProvider.CUSTOM -> url.trim()

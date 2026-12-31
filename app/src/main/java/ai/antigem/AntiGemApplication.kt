@@ -154,6 +154,8 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.antigem.data.pc.PcConnect.init(this)
         // the cloud project new Antigravity chats start in (Remote Agents), before the first chat is created
         ai.antigem.data.agent.agy.AgyCloud.init(this)
+        // Start the standalone MIT Rust Pezo Core on 127.0.0.1:7420 (zero Termux download required)
+        ai.antigem.data.pezo.PezoForegroundService.start(this)
     }
 }
 
