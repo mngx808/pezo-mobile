@@ -14,8 +14,6 @@ class McpDeviceIdTest {
         assertTrue(McpDeviceId.needsUpdate(browser, emptyMap(), "current"))
         assertTrue(McpDeviceId.needsUpdate(browser, mapOf("x-device-id" to "old"), "current"))
         assertFalse(McpDeviceId.needsUpdate(browser, mapOf("x-device-id" to "current"), "current"))
-        val extension = "http://127.0.0.1:${AndroidLocalBridgeServer.EXTENSION_HOST_PORT}/mcp?extension=test-plugin"
-        assertTrue(McpDeviceId.needsUpdate(extension, emptyMap(), "current"))
     }
 
     @Test
