@@ -70,8 +70,11 @@ object FirstSetup {
 
     /** The agents ticked on the agents step (applied when the setup finishes); empty until then. */
     val agents: Set<AgentKind>
-        get() = prefs?.getStringSet(KEY_AGENTS, null).orEmpty()
-            .mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }.toSet()
+        get() = prefs?.getStringSet(KEY_AGENTS, null)
+            ?.mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }
+            ?.toSet()
+            ?.takeIf { it.isNotEmpty() }
+            ?: setOf(AgentKind.LOCAL)
 
     fun setAgents(value: Set<AgentKind>) {
         prefs?.edit()?.putStringSet(KEY_AGENTS, value.map { it.name }.toSet())?.apply()

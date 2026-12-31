@@ -37,12 +37,7 @@ internal fun AgentDestination(
             ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL -> AgentDirectory(section, statuses, vm.localBackend.state.homeValue(), nav::open)
             LOCAL_RUNTIME -> ai.antigem.ui.settings.pezo.PezoApiKeysScreen()
             LOCAL_MODELS -> ai.antigem.ui.settings.pezo.PezoMcpStoreScreen()
-            LOCAL_DEFAULTS -> AgentColumn {
-                AgentCard {
-                    androidx.compose.material3.Text("Pezo Core Defaults", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
-                    androidx.compose.material3.Text("Default engine: MIT Rust Core (127.0.0.1:7420). Zero Termux download required. Modular CLI agents & Thermal Guard arrive in Phase 3.")
-                }
-            }
+            LOCAL_DEFAULTS -> ai.antigem.ui.settings.pezo.PezoCliAgentsScreen(vm)
             EGM, EGM_SETUP, EGM_REPORTS, EGM_REVIEW, EGM_INSTRUCTIONS -> Unit
             AGY_CLI -> AgentColumn {
                 AgentTarget(ai.antigem.i18n.L.common.antigravity)

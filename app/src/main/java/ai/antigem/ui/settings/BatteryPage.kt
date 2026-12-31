@@ -79,6 +79,17 @@ internal fun BatteryPage(open: (SettingsSection) -> Unit) {
             }
         }
         ChildProcessHelp(open)
+        val thermalOn by ai.antigem.data.pezo.PezoThermalPrefs.enabled.collectAsState()
+        val idleMins by ai.antigem.data.pezo.PezoThermalPrefs.idleTimeoutMins.collectAsState()
+        LaunchedEffect(Unit) { ai.antigem.data.pezo.PezoThermalPrefs.init(context) }
+        ConnectionCard {
+            Text("Pezo Thermal & RAM Guard", style = MaterialTheme.typography.titleMedium)
+            Hint(
+                if (thermalOn) "Active: max 1 heavy CLI agent at a time; auto-stops idle CLI processes after $idleMins min."
+                else "Paused: configure in Pezo → CLI Agents & Thermal Guard."
+            )
+            TextButton(onClick = { open(SettingsSection.LOCAL_DEFAULTS) }) { Text("Configure Thermal Guard") }
+        }
     }
 }
 

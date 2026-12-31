@@ -41,6 +41,7 @@ import (
 	"gemini-server/pkg/security"
 	"gemini-server/pkg/term"
 	"gemini-server/pkg/termuxmirrors"
+	"gemini-server/pkg/thermal"
 	"gemini-server/pkg/ws"
 )
 
@@ -453,6 +454,19 @@ func run(args []string) int {
 	}
 
 	mux := http.NewServeMux()
+	thermalGuard := thermal.NewFromEnv()
+	thermalGuard.StartReaper(30 * time.Second)
+	mux.Handle("/api/thermal/status", thermalGuard)
+	guardHandler := func(name string, next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet && r.Method != http.MethodOptions {
+				thermalGuard.AcquireSlot(name)
+			} else {
+				thermalGuard.TouchActivity(name)
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 
 	// Claude Code CLI sessions (process manager + NDJSON WebSocket relay); off with --no-claude
 	var claudeMgr *claude.Manager
@@ -464,7 +478,8 @@ func run(args []string) int {
 		})
 	} else {
 		claudeMgr = claude.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customClaudeBin)
-		mux.Handle("/api/claude/", claudeMgr)
+		thermalGuard.Register("claude", claudeMgr.StopAll)
+		mux.Handle("/api/claude/", guardHandler("claude", claudeMgr))
 	}
 
 	// OpenCode: one `opencode serve` for all its chats, relayed under /api/opencode/x/; off with --no-opencode
@@ -477,7 +492,8 @@ func run(args []string) int {
 		})
 	} else {
 		openCodeMgr = opencode.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customOpenCodeBin)
-		mux.Handle("/api/opencode/", openCodeMgr)
+		thermalGuard.Register("opencode", openCodeMgr.StopAll)
+		mux.Handle("/api/opencode/", guardHandler("opencode", openCodeMgr))
 	}
 
 	// Codex: one `codex app-server` (JSON-RPC over stdio, no port) for all its chats; off with --no-codex
@@ -490,7 +506,8 @@ func run(args []string) int {
 		})
 	} else {
 		codexMgr = codex.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customCodexBin)
-		mux.Handle("/api/codex/", codexMgr)
+		thermalGuard.Register("codex", codexMgr.StopAll)
+		mux.Handle("/api/codex/", guardHandler("codex", codexMgr))
 	}
 
 	// DeepSeek Harness: installed by the bridge (pinned version, Android fixes) into ~/.local/share/dsh; off with --no-dsh
@@ -503,7 +520,8 @@ func run(args []string) int {
 		})
 	} else {
 		dshMgr = dsh.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customDshBin)
-		mux.Handle("/api/dsh/", dshMgr)
+		thermalGuard.Register("dsh", dshMgr.StopAll)
+		mux.Handle("/api/dsh/", guardHandler("dsh", dshMgr))
 	}
 
 	// What every Claude / OpenCode / Codex / DeepSeek Harness chat waits for and how its turns end, sent to the app over /ws as it
@@ -1032,7 +1050,8 @@ func run(args []string) int {
 	h.StopAgyAccountWatcher()
 	wsHub.Close()
 
-	// 2. Stop Claude Code sessions, then the AGY Hub process group and continuous background monitor
+	// 2. Stop Thermal Guard reaper, CLI agent sessions, then the AGY Hub process group and continuous background monitor
+	thermalGuard.Stop()
 	if claudeMgr != nil {
 		claudeMgr.StopAll()
 	}

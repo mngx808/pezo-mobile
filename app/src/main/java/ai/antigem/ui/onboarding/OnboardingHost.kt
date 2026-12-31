@@ -137,7 +137,7 @@ fun OnboardingHost(
         if (finishing) return
         finishing = true
         scope.launch {
-            val chosen = agents.ifEmpty { setOf(AgentKind.AGY) }
+            val chosen = agents.ifEmpty { setOf(AgentKind.LOCAL) }
             prefs.setGemmyEnabled(gemmy)
             prefs.setHasSeenGemmyIntro(true)
             prefs.setTerminalLauncherEnabled(terminalIcon)
@@ -202,10 +202,14 @@ fun OnboardingHost(
                             SetupStep.PRIVACY -> Unit
 
                             SetupStep.PERMISSIONS -> PermissionsStep {
-                                // as when the old permissions screen closed: the background service may run now
+                                // Pezo Core runs standalone with zero forced Termux download; Termux stays optional in Settings.
                                 ai.antigem.data.service.AntiGemService.start(context, fromForeground = true)
-                                ai.antigem.data.local.LocalServerManager.autoStartOnAppLaunch(context)
-                                go(SetupStep.LINUX)
+                                setLinux(FirstSetup.Linux.SKIPPED)
+                                if (agents.isEmpty()) {
+                                    agents = setOf(AgentKind.LOCAL)
+                                    FirstSetup.setAgents(agents)
+                                }
+                                go(SetupStep.LOOK)
                             }
 
                             SetupStep.LINUX -> LinuxSetupStep(
