@@ -78,7 +78,7 @@ jobs:
       - name: Stage Pezo Core binary and MCP catalog
         run: |
           mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/pezo
-          cp pezo-core-workspace/target/aarch64-linux-android/release/pezo-cli app/src/main/jniLibs/arm64-v8a/libpezo_core.so
+          cp pezo-core-workspace/target/aarch64-linux-android/release/pezo app/src/main/jniLibs/arm64-v8a/libpezo_core.so
           cp pezo-core-workspace/registry/mcp_catalog.json app/src/main/assets/pezo/mcp_catalog.json
           file app/src/main/jniLibs/arm64-v8a/libpezo_core.so
           ls -lh app/src/main/jniLibs/arm64-v8a/libpezo_core.so app/src/main/assets/pezo/mcp_catalog.json
