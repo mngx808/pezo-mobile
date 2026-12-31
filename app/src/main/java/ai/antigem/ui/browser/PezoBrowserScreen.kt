@@ -1,8 +1,8 @@
 package ai.antigem.ui.browser
 
+import ai.antigem.AppViewMode
 import ai.antigem.ui.components.EmbeddedTabs
 import ai.antigem.ui.components.LocalEmbeddedNavigation
-import ai.antigem.ui.navigation.AppViewMode
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
