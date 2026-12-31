@@ -189,9 +189,10 @@ jobs:
           BADGING="$("${BUILD_TOOLS}/aapt2" dump badging "${APK}")"
           echo "${BADGING}" | head -n 30
           echo "${BADGING}" | grep -q "package: name='ai.pezodev'"
+          echo "${BADGING}" | grep -q "versionName='2.0.1'"
           echo "${BADGING}" | grep -q "application-label:'Pezo'"
           echo "${BADGING}" | grep -q "launchable-activity: name='ai.antigem.MainActivity'"
-          echo "${BADGING}" | grep -q "sdkVersion:'24'"
+          echo "${BADGING}" | grep -q "minSdkVersion:'24'"
           echo "${BADGING}" | grep -q "targetSdkVersion:'28'"
           echo "${BADGING}" | grep -q "arm64-v8a"
 
