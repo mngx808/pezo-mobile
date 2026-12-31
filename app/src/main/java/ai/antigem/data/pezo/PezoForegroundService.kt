@@ -187,7 +187,7 @@ class PezoForegroundService : Service() {
     }
 
     private suspend fun registerSafeLocalMcps() {
-        val port = AndroidLocalBridgeServer.boundPort
+        val port = AndroidLocalBridgeServer.instance.boundPort
         val deviceKey = runCatching { LocalServerAuth.key(applicationContext) }.getOrNull().orEmpty()
         if (port <= 0 || deviceKey.isBlank()) return
         val headersEnv = mapOf("MCP_HEADER_X_DEVICE_ID" to deviceKey)
